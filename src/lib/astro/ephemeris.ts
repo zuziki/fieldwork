@@ -357,8 +357,8 @@ export function enrichChart(input: EnrichChartInput): ChartEnrichment {
     const ingress = inSignDeg < 1;
     const distToNN = angularDistance(cur.lon, northNodeLon);
     const atBending = Math.abs(90 - distToNN) <= 3;
-    const conjunctNorthNode = distToNN <= 3;
-    const conjunctSouthNode = Math.abs(180 - distToNN) <= 3;
+    const conjunctNorthNode = distToNN <= 5;
+    const conjunctSouthNode = Math.abs(180 - distToNN) <= 5;
 
     const wholeSignHouse = angles ? getWholeSignHouse(cur.lon, angles.asc) : null;
     const placidusHouse = angles

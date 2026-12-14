@@ -459,7 +459,7 @@ export function FilterSidebar({
                 onChange={(e) => set("hasConjunctNorthNode", e.target.checked)}
                 className="rounded accent-indigo-600"
               />
-              Conjunct North Node (☌ ☊)
+              Planet Conjunct North Node (☌ ☊)
             </label>
             <label className="flex items-center gap-2 cursor-pointer">
               <input
@@ -468,7 +468,7 @@ export function FilterSidebar({
                 onChange={(e) => set("hasConjunctSouthNode", e.target.checked)}
                 className="rounded accent-indigo-600"
               />
-              Conjunct South Node (☌ ☋)
+              Planet Conjunct South Node (☌ ☋)
             </label>
             <label className="flex items-center gap-2 cursor-pointer">
               <input

@@ -100,20 +100,21 @@ export function isTimeUncertain(chart: Pick<ChartRecord, "untimed" | "birthTime"
 export type NodalContactKind = "NN" | "SN" | "bending" | null;
 
 /**
- * Check whether a planet longitude is conjunct North Node, conjunct South Node,
- * or at the Bendings (square Nodes) within orb (default 3°).
+ * Check whether a planet longitude is conjunct North Node, conjunct South Node
+ * (within 5°), or at the Bendings (square Nodes within 3°).
  * Works dynamically on both newly enriched and already-stored IndexedDB charts.
  */
 export function getNodalContact(
   planetLon: number,
   northNodeLon: number,
-  orbDeg = 3
+  conjOrbDeg = 5,
+  bendingOrbDeg = 3
 ): NodalContactKind {
   const distNN = angularDistance(planetLon, northNodeLon);
-  if (distNN <= orbDeg) return "NN";
+  if (distNN <= conjOrbDeg) return "NN";
   const distSN = Math.abs(180 - distNN);
-  if (distSN <= orbDeg) return "SN";
-  if (Math.abs(90 - distNN) <= orbDeg) return "bending";
+  if (distSN <= conjOrbDeg) return "SN";
+  if (Math.abs(90 - distNN) <= bendingOrbDeg) return "bending";
   return null;
 }
 
