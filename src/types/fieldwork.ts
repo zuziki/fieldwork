@@ -14,6 +14,7 @@ export type RetrogradePlanetId = Exclude<PlanetId, "Sun" | "Moon">;
 
 export type ZodiacMode = "tropical" | "sidereal";
 export type HouseSystem = "whole-sign" | "placidus";
+export type NodeMode = "mean" | "true";
 
 export type ZodiacSign =
   | "Aries"
@@ -171,6 +172,7 @@ export interface ChartEnrichment {
   planets: Record<PlanetId, PlanetSnapshot>;
   northNodeLon: number;
   southNodeLon: number;
+  trueNorthNodeLon?: number;
   angles: NatalAngles | null;
   sect: "day" | "night" | null;
   hemisphere: {
@@ -295,6 +297,7 @@ export interface FilterState {
   hasBending: boolean;
   hasConjunctNorthNode: boolean;
   hasConjunctSouthNode: boolean;
+  nodalOrb: number;
 }
 
 export const DEFAULT_FILTER_STATE: FilterState = {
@@ -330,4 +333,5 @@ export const DEFAULT_FILTER_STATE: FilterState = {
   hasBending: false,
   hasConjunctNorthNode: false,
   hasConjunctSouthNode: false,
+  nodalOrb: 5,
 };

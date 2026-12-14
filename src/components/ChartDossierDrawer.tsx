@@ -2,15 +2,17 @@
 
 import React from "react";
 import { X, Plus, Trash2, Clock, MapPin, ShieldCheck, AlertCircle, AlertTriangle, CheckCircle2 } from "lucide-react";
-import type { ChartRecord, Element, Modality, ZodiacMode } from "@/types/fieldwork";
+import type { ChartRecord, Element, Modality, NodeMode, ZodiacMode } from "@/types/fieldwork";
 import {
   ALL_PLANETS,
   PLANET_GLYPHS,
   RETROGRADE_PLANETS,
   applyZodiac,
   formatDegree,
+  normalizeDeg,
 } from "@/lib/astro/constants";
 import {
+  getActiveNorthNodeLon,
   getMoon24hSpan,
   getNodalContact,
   isSuspectedUntimed,
@@ -21,6 +23,8 @@ import { formatUtcOffset } from "@/lib/geo/cities";
 interface ChartDossierDrawerProps {
   chart: ChartRecord | null;
   zodiacMode: ZodiacMode;
+  nodeMode: NodeMode;
+  nodalOrb: number;
   onClose: () => void;
   onUpdateChart: (id: string, patch: Partial<Pick<ChartRecord, "tags" | "notes">>) => void;
   onSetTimeStatus: (id: string, status: "untimed" | "verified") => void;
@@ -33,6 +37,8 @@ const MODALITIES_ORDER: Modality[] = ["Cardinal", "Fixed", "Mutable"];
 export function ChartDossierDrawer({
   chart,
   zodiacMode,
+  nodeMode,
+  nodalOrb,
   onClose,
   onUpdateChart,
   onSetTimeStatus,
@@ -65,6 +71,8 @@ export function ChartDossierDrawer({
   const ayan = e.lahiriAyanamsha;
   const suspectedUntimed = isSuspectedUntimed(chart);
   const timeUncertain = isTimeUncertain(chart);
+  const activeNN = getActiveNorthNodeLon(e, nodeMode);
+  const activeSN = normalizeDeg(activeNN + 180);
 
   const nearbyStations = RETROGRADE_PLANETS.map((p) => ({
     planet: p,
@@ -79,19 +87,17 @@ export function ChartDossierDrawer({
         Math.abs(a.snap.daysToStation!) - Math.abs(b.snap.daysToStation!)
     );
 
-  // Nodal & degree highlights
+  // Nodal & degree highlights (evaluated with active Mean/True node & orb)
   const anareticPlanets = ALL_PLANETS.filter((id) => e.planets[id].anaretic);
   const nnPlanets = ALL_PLANETS.filter(
-    (id) =>
-      e.planets[id].conjunctNorthNode ??
-      getNodalContact(e.planets[id].lon, e.northNodeLon) === "NN"
+    (id) => getNodalContact(e.planets[id].lon, activeNN, nodalOrb) === "NN"
   );
   const snPlanets = ALL_PLANETS.filter(
-    (id) =>
-      e.planets[id].conjunctSouthNode ??
-      getNodalContact(e.planets[id].lon, e.northNodeLon) === "SN"
+    (id) => getNodalContact(e.planets[id].lon, activeNN, nodalOrb) === "SN"
   );
-  const bendingPlanets = ALL_PLANETS.filter((id) => e.planets[id].atBending);
+  const bendingPlanets = ALL_PLANETS.filter(
+    (id) => getNodalContact(e.planets[id].lon, activeNN, nodalOrb) === "bending"
+  );
 
   const addTag = () => {
     const clean = tagInput.trim().toLowerCase();
@@ -296,7 +302,7 @@ export function ChartDossierDrawer({
                   {ALL_PLANETS.map((id) => {
                     const p = e.planets[id];
                     const pos = applyZodiac(p.lon, zodiacMode, ayan);
-                    const nodal = getNodalContact(p.lon, e.northNodeLon);
+                    const nodal = getNodalContact(p.lon, activeNN, nodalOrb);
                     const isImpreciseMoon = id === "Moon" && timeUncertain;
                     return (
                       <tr key={id} className="hover:bg-stone-50">
@@ -324,7 +330,7 @@ export function ChartDossierDrawer({
                           {nodal === "NN" && (
                             <span
                               className="ml-1 px-1 py-0.5 rounded bg-indigo-100 text-indigo-800 font-sans font-semibold text-[9px]"
-                              title="Conjunct North Node (within 3°)"
+                              title={`Conjunct ${nodeMode === "true" ? "True" : "Mean"} North Node (within ±${nodalOrb}°)`}
                             >
                               ☌☊
                             </span>
@@ -332,7 +338,7 @@ export function ChartDossierDrawer({
                           {nodal === "SN" && (
                             <span
                               className="ml-1 px-1 py-0.5 rounded bg-indigo-100 text-indigo-800 font-sans font-semibold text-[9px]"
-                              title="Conjunct South Node (within 3°)"
+                              title={`Conjunct ${nodeMode === "true" ? "True" : "Mean"} South Node (within ±${nodalOrb}°)`}
                             >
                               ☌☋
                             </span>
@@ -340,7 +346,7 @@ export function ChartDossierDrawer({
                           {nodal === "bending" && (
                             <span
                               className="ml-1 px-1 py-0.5 rounded bg-fuchsia-100 text-fuchsia-800 font-sans font-semibold text-[9px]"
-                              title="At the Bendings (Square Lunar Nodes within 3°)"
+                              title={`At the Bendings (Square ${nodeMode === "true" ? "True" : "Mean"} Nodes within ±${nodalOrb}°)`}
                             >
                               □☊
                             </span>
@@ -410,10 +416,11 @@ export function ChartDossierDrawer({
                   <tr className="bg-stone-50/70 text-stone-600">
                     <td className="py-1.5 px-2.5 font-medium">☊ North Node</td>
                     <td className="py-1.5 px-2.5 font-mono">
-                      {formatDegree(applyZodiac(e.northNodeLon, zodiacMode, ayan))}
+                      {formatDegree(applyZodiac(activeNN, zodiacMode, ayan))}
                     </td>
                     <td className="py-1.5 px-2.5 text-stone-400" colSpan={3}>
-                      Mean Node · ☋ {formatDegree(applyZodiac(e.southNodeLon, zodiacMode, ayan))}
+                      {nodeMode === "true" ? "True Node" : "Mean Node"} (±{nodalOrb}°) · ☋{" "}
+                      {formatDegree(applyZodiac(activeSN, zodiacMode, ayan))}
                     </td>
                   </tr>
                 </tbody>

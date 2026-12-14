@@ -1,6 +1,7 @@
 import type {
   ChartRecord,
   FilterState,
+  NodeMode,
   ZodiacMode,
 } from "@/types/fieldwork";
 import {
@@ -9,12 +10,17 @@ import {
   applyZodiac,
   lonToSign,
 } from "@/lib/astro/constants";
-import { getNodalContact, isSuspectedUntimed } from "@/lib/astro/chartHelpers";
+import {
+  getActiveNorthNodeLon,
+  getNodalContact,
+  isSuspectedUntimed,
+} from "@/lib/astro/chartHelpers";
 
 export function filterCharts(
   charts: ChartRecord[],
   f: FilterState,
-  zodiacMode: ZodiacMode = "tropical"
+  zodiacMode: ZodiacMode = "tropical",
+  nodeMode: NodeMode = "mean"
 ): ChartRecord[] {
   const q = f.search.trim().toLowerCase();
 
@@ -148,34 +154,33 @@ export function filterCharts(
       if (!f.moonSigns.includes(moonSign)) return false;
     }
 
-    // 12. Structural signatures & Nodal contacts (computed dynamically for IndexedDB backward-compat)
+    // 12. Structural signatures & Lunar Nodes (evaluated dynamically for Mean/True & orb)
     if (f.hasStellium && e.stelliumSigns.length === 0) return false;
     if (f.hasElementVoid && e.elementVoids.length === 0) return false;
     if (f.hasAnaretic && !ALL_PLANETS.some((p) => e.planets[p].anaretic)) {
       return false;
     }
-    if (f.hasBending && !ALL_PLANETS.some((p) => e.planets[p].atBending)) {
-      return false;
-    }
-    if (
-      f.hasConjunctNorthNode &&
-      !ALL_PLANETS.some(
-        (p) =>
-          e.planets[p].conjunctNorthNode ??
-          getNodalContact(e.planets[p].lon, e.northNodeLon) === "NN"
-      )
-    ) {
-      return false;
-    }
-    if (
-      f.hasConjunctSouthNode &&
-      !ALL_PLANETS.some(
-        (p) =>
-          e.planets[p].conjunctSouthNode ??
-          getNodalContact(e.planets[p].lon, e.northNodeLon) === "SN"
-      )
-    ) {
-      return false;
+    if (f.hasBending || f.hasConjunctNorthNode || f.hasConjunctSouthNode) {
+      const activeNN = getActiveNorthNodeLon(e, nodeMode);
+      const orb = f.nodalOrb ?? 5;
+      if (
+        f.hasBending &&
+        !ALL_PLANETS.some((p) => getNodalContact(e.planets[p].lon, activeNN, orb) === "bending")
+      ) {
+        return false;
+      }
+      if (
+        f.hasConjunctNorthNode &&
+        !ALL_PLANETS.some((p) => getNodalContact(e.planets[p].lon, activeNN, orb) === "NN")
+      ) {
+        return false;
+      }
+      if (
+        f.hasConjunctSouthNode &&
+        !ALL_PLANETS.some((p) => getNodalContact(e.planets[p].lon, activeNN, orb) === "SN")
+      ) {
+        return false;
+      }
     }
 
     return true;

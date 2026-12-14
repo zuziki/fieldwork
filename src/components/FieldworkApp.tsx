@@ -20,6 +20,7 @@ import {
   type ChartRecord,
   type CollectionRecord,
   type FilterState,
+  type NodeMode,
   type SavedView,
   type SortMode,
   type ZodiacMode,
@@ -58,6 +59,7 @@ import { SkyFinder } from "./SkyFinder";
 export function FieldworkApp() {
   const [mode, setMode] = React.useState<"workbench" | "skyfinder">("workbench");
   const [zodiacMode, setZodiacMode] = React.useState<ZodiacMode>("tropical");
+  const [nodeMode, setNodeMode] = React.useState<NodeMode>("mean");
   const [collections, setCollections] = React.useState<CollectionRecord[]>([]);
   const [activeCollectionId, setActiveCollectionId] = React.useState<string>("");
   const [charts, setCharts] = React.useState<ChartRecord[]>([]);
@@ -109,7 +111,7 @@ export function FieldworkApp() {
   );
 
   const filteredCharts = React.useMemo(() => {
-    const matched = filterCharts(charts, filters, zodiacMode);
+    const matched = filterCharts(charts, filters, zodiacMode, nodeMode);
     const sorted = [...matched];
     if (sortMode === "lastName") {
       sorted.sort((a, b) =>
@@ -131,7 +133,7 @@ export function FieldworkApp() {
       );
     }
     return sorted;
-  }, [charts, filters, zodiacMode, sortMode]);
+  }, [charts, filters, zodiacMode, nodeMode, sortMode]);
 
   const activeFilterCount = React.useMemo(
     () => countActiveFilters(filters),
@@ -521,6 +523,8 @@ export function FieldworkApp() {
           <FilterSidebar
             filters={filters}
             onChange={setFilters}
+            nodeMode={nodeMode}
+            onChangeNodeMode={setNodeMode}
             availableTags={availableTags}
             savedViews={savedViews}
             onSaveView={handleSaveView}
@@ -849,6 +853,8 @@ export function FieldworkApp() {
       <ChartDossierDrawer
         chart={selectedChart}
         zodiacMode={zodiacMode}
+        nodeMode={nodeMode}
+        nodalOrb={filters.nodalOrb}
         onClose={() => setSelectedChartId(null)}
         onUpdateChart={handleUpdateChart}
         onSetTimeStatus={handleSetTimeStatus}

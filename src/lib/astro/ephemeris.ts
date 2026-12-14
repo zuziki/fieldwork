@@ -34,6 +34,7 @@ import {
   getLunationContext,
   getPlanetStationContext,
 } from "./indices";
+import { trueNorthNode } from "./chartHelpers";
 
 const DAY_MS = 86_400_000;
 const DEG2RAD = Math.PI / 180;
@@ -507,6 +508,7 @@ export function enrichChart(input: EnrichChartInput): ChartEnrichment {
     planets,
     northNodeLon: Number(northNodeLon.toFixed(4)),
     southNodeLon: Number(southNodeLon.toFixed(4)),
+    trueNorthNodeLon: Number(trueNorthNode(utcMs).toFixed(4)),
     angles,
     sect,
     hemisphere,

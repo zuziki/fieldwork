@@ -5,6 +5,7 @@ import { RotateCcw, Bookmark, Trash2, Search } from "lucide-react";
 import type {
   FilterState,
   LunarPhaseName,
+  NodeMode,
   PlanetId,
   RetrogradePlanetId,
   SavedView,
@@ -19,6 +20,8 @@ import {
 interface FilterSidebarProps {
   filters: FilterState;
   onChange: (next: FilterState) => void;
+  nodeMode: NodeMode;
+  onChangeNodeMode: (mode: NodeMode) => void;
   availableTags: { tag: string; count: number }[];
   savedViews: SavedView[];
   onSaveView: (name: string) => void;
@@ -45,6 +48,8 @@ function toggleItem<T>(arr: T[], item: T): T[] {
 export function FilterSidebar({
   filters,
   onChange,
+  nodeMode,
+  onChangeNodeMode,
   availableTags,
   savedViews,
   onSaveView,
@@ -419,10 +424,88 @@ export function FilterSidebar({
           </div>
         </div>
 
+        {/* Lunar Nodes Subsection */}
+        <div>
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+              Lunar Nodes (±{filters.nodalOrb}°)
+            </span>
+            <div className="flex text-[10px] border border-stone-200 rounded overflow-hidden">
+              <button
+                onClick={() => onChangeNodeMode("mean")}
+                className={`px-1.5 py-0.5 cursor-pointer ${
+                  nodeMode === "mean"
+                    ? "bg-indigo-600 text-white"
+                    : "bg-white text-stone-600"
+                }`}
+              >
+                Mean
+              </button>
+              <button
+                onClick={() => onChangeNodeMode("true")}
+                className={`px-1.5 py-0.5 cursor-pointer ${
+                  nodeMode === "true"
+                    ? "bg-indigo-600 text-white"
+                    : "bg-white text-stone-600"
+                }`}
+              >
+                True
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1 mb-2 text-[11px]">
+            <span className="text-stone-500 mr-1">Orb:</span>
+            {[3, 5, 8].map((orb) => (
+              <button
+                key={orb}
+                onClick={() => set("nodalOrb", orb)}
+                className={`px-2 py-0.5 rounded border cursor-pointer tabular-nums ${
+                  filters.nodalOrb === orb
+                    ? "bg-indigo-100 border-indigo-400 text-indigo-900 font-semibold"
+                    : "bg-stone-50 border-stone-200 text-stone-600 hover:bg-stone-100"
+                }`}
+              >
+                ±{orb}°
+              </button>
+            ))}
+          </div>
+
+          <div className="space-y-1.5 text-xs text-stone-700">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={filters.hasConjunctNorthNode}
+                onChange={(e) => set("hasConjunctNorthNode", e.target.checked)}
+                className="rounded accent-indigo-600"
+              />
+              Planet Conjunct North Node (☌ ☊)
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={filters.hasConjunctSouthNode}
+                onChange={(e) => set("hasConjunctSouthNode", e.target.checked)}
+                className="rounded accent-indigo-600"
+              />
+              Planet Conjunct South Node (☌ ☋)
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={filters.hasBending}
+                onChange={(e) => set("hasBending", e.target.checked)}
+                className="rounded accent-indigo-600"
+              />
+              Planet at the Bendings (□ Nodes)
+            </label>
+          </div>
+        </div>
+
         {/* Structural Flags */}
         <div>
           <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500 block mb-1.5">
-            Structural &amp; Nodal Signatures
+            Structural Signatures
           </span>
           <div className="space-y-1.5 text-xs text-stone-700">
             <label className="flex items-center gap-2 cursor-pointer">
@@ -451,33 +534,6 @@ export function FilterSidebar({
                 className="rounded accent-indigo-600"
               />
               Anaretic Planet (29°)
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={filters.hasConjunctNorthNode}
-                onChange={(e) => set("hasConjunctNorthNode", e.target.checked)}
-                className="rounded accent-indigo-600"
-              />
-              Planet Conjunct North Node (☌ ☊)
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={filters.hasConjunctSouthNode}
-                onChange={(e) => set("hasConjunctSouthNode", e.target.checked)}
-                className="rounded accent-indigo-600"
-              />
-              Planet Conjunct South Node (☌ ☋)
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={filters.hasBending}
-                onChange={(e) => set("hasBending", e.target.checked)}
-                className="rounded accent-indigo-600"
-              />
-              Planet at the Bendings (□ Nodes)
             </label>
           </div>
         </div>

@@ -99,22 +99,67 @@ export function isTimeUncertain(chart: Pick<ChartRecord, "untimed" | "birthTime"
 
 export type NodalContactKind = "NN" | "SN" | "bending" | null;
 
+const DEG2RAD = Math.PI / 180;
+
 /**
- * Check whether a planet longitude is conjunct North Node, conjunct South Node
- * (within 5°), or at the Bendings (square Nodes within 3°).
- * Works dynamically on both newly enriched and already-stored IndexedDB charts.
+ * Compute True (Osculating) North Lunar Node longitude in degrees (Meeus Ch. 47).
+ * Accurate to ~1 arcminute against JPL/Swiss Ephemeris.
+ */
+export function trueNorthNode(utcMs: number): number {
+  const jd = utcMs / 86_400_000 + 2440587.5;
+  const T = (jd - 2451545.0) / 36525.0;
+  const T2 = T * T;
+  const T3 = T2 * T;
+
+  // Mean longitude of ascending node (Omega)
+  const omega = 125.04452 - 1934.136261 * T + 0.0020708 * T2 + T3 / 450000;
+  // Mean elongation of Moon (D)
+  const D = (297.85036 + 445267.11148 * T - 0.0019142 * T2 + T3 / 189474) * DEG2RAD;
+  // Sun's mean anomaly (M)
+  const M = (357.52772 + 35999.05034 * T - 0.0001603 * T2 - T3 / 300000) * DEG2RAD;
+  // Moon's mean anomaly (Mp)
+  const Mp = (134.96298 + 477198.867398 * T + 0.0086972 * T2 + T3 / 56250) * DEG2RAD;
+  // Moon's argument of latitude (F)
+  const F = (93.27191 + 483202.017538 * T - 0.0036825 * T2 + T3 / 327272.7) * DEG2RAD;
+
+  const correction =
+    -1.4979 * Math.sin(2 * (D - F)) -
+    0.15 * Math.sin(M) -
+    0.1226 * Math.sin(2 * D) +
+    0.1176 * Math.sin(2 * F) -
+    0.0801 * Math.sin(2 * (Mp - F));
+
+  return normalizeDeg(omega + correction);
+}
+
+/**
+ * Resolve active North Node longitude (Mean or True) for a chart enrichment,
+ * computing True Node dynamically if not cached on older IndexedDB records.
+ */
+export function getActiveNorthNodeLon(
+  enrichment: Pick<ChartRecord["enrichment"], "utcMs" | "northNodeLon" | "trueNorthNodeLon">,
+  nodeMode: "mean" | "true"
+): number {
+  if (nodeMode === "true") {
+    return enrichment.trueNorthNodeLon ?? trueNorthNode(enrichment.utcMs);
+  }
+  return enrichment.northNodeLon;
+}
+
+/**
+ * Check whether a planet longitude is conjunct North Node, conjunct South Node,
+ * or at the Bendings (square Nodes) within the configured orb (default 5°).
  */
 export function getNodalContact(
   planetLon: number,
   northNodeLon: number,
-  conjOrbDeg = 5,
-  bendingOrbDeg = 3
+  orbDeg = 5
 ): NodalContactKind {
   const distNN = angularDistance(planetLon, northNodeLon);
-  if (distNN <= conjOrbDeg) return "NN";
+  if (distNN <= orbDeg) return "NN";
   const distSN = Math.abs(180 - distNN);
-  if (distSN <= conjOrbDeg) return "SN";
-  if (Math.abs(90 - distNN) <= bendingOrbDeg) return "bending";
+  if (distSN <= orbDeg) return "SN";
+  if (Math.abs(90 - distNN) <= orbDeg) return "bending";
   return null;
 }
 
