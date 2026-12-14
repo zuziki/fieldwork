@@ -193,25 +193,25 @@ export function ImportModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/40 backdrop-blur-[1px] p-4">
-      <div className="bg-white rounded-xl shadow-2xl border border-stone-200 w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
-        <div className="px-5 py-3.5 border-b border-stone-200 flex items-center justify-between">
-          <h2 className="font-bold text-stone-900">Import Charts (100% Local)</h2>
+      <div className="bg-[var(--bg-surface)] rounded-xl shadow-2xl border border-[var(--border-hairline)] w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
+        <div className="px-5 py-3.5 border-b border-[var(--border-hairline)] flex items-center justify-between">
+          <h2 className="font-bold text-[var(--text-primary)]">Import Charts (100% Local)</h2>
           <button
             onClick={onClose}
-            className="p-1 text-stone-400 hover:text-stone-800 rounded cursor-pointer"
+            className="p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] rounded cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Tabs */}
-        <div className="flex border-b border-stone-200 px-5 bg-stone-50 text-xs font-medium">
+        <div className="flex border-b border-[var(--border-hairline)] px-5 bg-[var(--bg-canvas)] text-xs font-medium">
           <button
             onClick={() => setTab("file")}
             className={`px-3 py-2.5 border-b-2 flex items-center gap-1.5 cursor-pointer ${
               tab === "file"
-                ? "border-indigo-600 text-indigo-700"
-                : "border-transparent text-stone-600"
+                ? "border-[#3d4a63] dark:border-[#8ea2c4] text-[#3d4a63] dark:text-[#8ea2c4]"
+                : "border-transparent text-[var(--text-secondary)]"
             }`}
           >
             <FileSpreadsheet className="w-3.5 h-3.5" /> File Upload (.SFcht, .qck, .csv, .xlsx, .aaf)
@@ -220,8 +220,8 @@ export function ImportModal({
             onClick={() => setTab("paste")}
             className={`px-3 py-2.5 border-b-2 flex items-center gap-1.5 cursor-pointer ${
               tab === "paste"
-                ? "border-indigo-600 text-indigo-700"
-                : "border-transparent text-stone-600"
+                ? "border-[#3d4a63] dark:border-[#8ea2c4] text-[#3d4a63] dark:text-[#8ea2c4]"
+                : "border-transparent text-[var(--text-secondary)]"
             }`}
           >
             <ClipboardPaste className="w-3.5 h-3.5" /> Paste Table / AAF
@@ -230,8 +230,8 @@ export function ImportModal({
             onClick={() => setTab("single")}
             className={`px-3 py-2.5 border-b-2 flex items-center gap-1.5 cursor-pointer ${
               tab === "single"
-                ? "border-indigo-600 text-indigo-700"
-                : "border-transparent text-stone-600"
+                ? "border-[#3d4a63] dark:border-[#8ea2c4] text-[#3d4a63] dark:text-[#8ea2c4]"
+                : "border-transparent text-[var(--text-secondary)]"
             }`}
           >
             <PlusCircle className="w-3.5 h-3.5" /> Single Chart
@@ -240,7 +240,7 @@ export function ImportModal({
 
         <div className="p-5 overflow-y-auto space-y-4">
           {importingProgress && (
-            <div className="p-4 rounded-lg bg-indigo-50 border border-indigo-200">
+            <div className="p-4 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
               <div className="flex justify-between text-xs font-semibold text-indigo-900 mb-1.5">
                 <span>Enriching charts in Web Worker...</span>
                 <span className="tabular-nums">
@@ -284,14 +284,14 @@ export function ImportModal({
                 className={`block border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition ${
                   dragging
                     ? "border-indigo-500 bg-indigo-50/70"
-                    : "border-stone-300 hover:border-indigo-400 bg-stone-50/60"
+                    : "border-[var(--border-strong)] hover:border-indigo-400 bg-[var(--bg-subtle)]/60"
                 }`}
               >
-                <Upload className="w-8 h-8 text-indigo-500 mx-auto mb-2" />
-                <div className="text-sm font-semibold text-stone-800">
+                <Upload className="w-8 h-8 text-[#5b6478] dark:text-[#8ea2c4] mx-auto mb-2" />
+                <div className="text-sm font-semibold text-[var(--text-primary)]">
                   Drop one or more .SFcht, .qck, .csv, .xlsx, or .aaf files here
                 </div>
-                <div className="text-xs text-stone-500 mt-1">
+                <div className="text-xs text-[var(--text-muted)] mt-1">
                   Processed entirely in your browser — nothing is ever uploaded
                 </div>
                 <input
@@ -308,9 +308,9 @@ export function ImportModal({
                 />
               </label>
 
-              <div className="p-3 rounded-lg bg-stone-50 border border-stone-200 text-xs text-stone-600 space-y-1.5">
-                <div className="font-semibold text-stone-800 flex items-center gap-1.5">
-                  <Info className="w-3.5 h-3.5 text-indigo-600" />
+              <div className="p-3 rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-xs text-[var(--text-secondary)] space-y-1.5">
+                <div className="font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
+                  <Info className="w-3.5 h-3.5 text-[#3d4a63] dark:text-[#8ea2c4]" />
                   Where to find your native .SFcht chart files (no export needed!)
                 </div>
                 <p>
@@ -325,7 +325,7 @@ export function ImportModal({
 
           {tab === "file" && tabularPreview && mapping && (
             <div className="space-y-4">
-              <div className="text-xs text-stone-600">
+              <div className="text-xs text-[var(--text-secondary)]">
                 Detected <strong>{tabularPreview.rows.length}</strong> rows and{" "}
                 <strong>{tabularPreview.headers.length}</strong> columns. Confirm column mapping
                 (unmapped columns are preserved verbatim):
@@ -347,7 +347,7 @@ export function ImportModal({
                   ] as [keyof ColumnMapping, string][]
                 ).map(([field, label]) => (
                   <div key={field}>
-                    <label className="block text-[11px] font-semibold text-stone-600 mb-0.5">
+                    <label className="block text-[11px] font-semibold text-[var(--text-secondary)] mb-0.5">
                       {label}
                     </label>
                     <select
@@ -355,7 +355,7 @@ export function ImportModal({
                       onChange={(e) =>
                         setMapping({ ...mapping, [field]: e.target.value || undefined })
                       }
-                      className="w-full px-2 py-1 border border-stone-200 rounded bg-white text-xs"
+                      className="w-full px-2 py-1 border border-[var(--border-hairline)] rounded bg-[var(--bg-surface)] text-xs"
                     >
                       <option value="">— None —</option>
                       {tabularPreview.headers.map((h) => (
@@ -367,19 +367,19 @@ export function ImportModal({
                   </div>
                 ))}
               </div>
-              <div className="flex justify-end gap-2 pt-2 border-t border-stone-200">
+              <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border-hairline)]">
                 <button
                   onClick={() => {
                     setTabularPreview(null);
                     setMapping(null);
                   }}
-                  className="px-3 py-1.5 text-xs border border-stone-200 rounded-md hover:bg-stone-50 cursor-pointer"
+                  className="px-3 py-1.5 text-xs border border-[var(--border-hairline)] rounded-md hover:bg-[var(--bg-canvas)] cursor-pointer"
                 >
                   Back
                 </button>
                 <button
                   onClick={confirmTabularImport}
-                  className="px-4 py-1.5 text-xs bg-indigo-600 text-white rounded-md hover:bg-indigo-700 font-semibold cursor-pointer"
+                  className="px-4 py-1.5 text-xs bg-[#3d4a63] dark:bg-[#8ea2c4] text-white dark:text-[#111214] rounded-md hover:bg-indigo-700 font-semibold cursor-pointer"
                 >
                   Enrich &amp; Import {tabularPreview.rows.length} Charts
                 </button>
@@ -394,12 +394,12 @@ export function ImportModal({
                 value={pasteText}
                 onChange={(e) => setPasteText(e.target.value)}
                 placeholder={`Name,Date,Time,City,Tags\nAda Lovelace,1815-12-10,13:00,London,mathematician`}
-                className="w-full p-2.5 text-xs font-mono border border-stone-200 rounded-lg bg-stone-50"
+                className="w-full p-2.5 text-xs font-mono border border-[var(--border-hairline)] rounded-lg bg-[var(--bg-canvas)]"
               />
               <div className="flex justify-end">
                 <button
                   onClick={handlePasteImport}
-                  className="px-4 py-1.5 text-xs bg-indigo-600 text-white rounded-md hover:bg-indigo-700 font-semibold cursor-pointer"
+                  className="px-4 py-1.5 text-xs bg-[#3d4a63] dark:bg-[#8ea2c4] text-white dark:text-[#111214] rounded-md hover:bg-indigo-700 font-semibold cursor-pointer"
                 >
                   Parse &amp; Preview
                 </button>
@@ -411,37 +411,37 @@ export function ImportModal({
             <form onSubmit={handleSingleSubmit} className="space-y-3 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div className="col-span-2">
-                  <label className="block font-semibold text-stone-600 mb-1">Chart Name *</label>
+                  <label className="block font-semibold text-[var(--text-secondary)] mb-1">Chart Name *</label>
                   <input
                     required
                     type="text"
                     value={sName}
                     onChange={(e) => setSName(e.target.value)}
                     placeholder="e.g. Client A or Historical Figure"
-                    className="w-full px-2.5 py-1.5 border border-stone-200 rounded-md"
+                    className="w-full px-2.5 py-1.5 border border-[var(--border-hairline)] rounded-md"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-stone-600 mb-1">Birth Date *</label>
+                  <label className="block font-semibold text-[var(--text-secondary)] mb-1">Birth Date *</label>
                   <input
                     required
                     type="date"
                     value={sDate}
                     onChange={(e) => setSDate(e.target.value)}
-                    className="w-full px-2.5 py-1.5 border border-stone-200 rounded-md"
+                    className="w-full px-2.5 py-1.5 border border-[var(--border-hairline)] rounded-md"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-stone-600 mb-1">Birth Time</label>
+                  <label className="block font-semibold text-[var(--text-secondary)] mb-1">Birth Time</label>
                   <div className="flex items-center gap-2">
                     <input
                       type="time"
                       disabled={sUntimed}
                       value={sTime}
                       onChange={(e) => setSTime(e.target.value)}
-                      className="flex-1 px-2.5 py-1.5 border border-stone-200 rounded-md disabled:opacity-40"
+                      className="flex-1 px-2.5 py-1.5 border border-[var(--border-hairline)] rounded-md disabled:opacity-40"
                     />
-                    <label className="flex items-center gap-1 text-stone-600 whitespace-nowrap cursor-pointer">
+                    <label className="flex items-center gap-1 text-[var(--text-secondary)] whitespace-nowrap cursor-pointer">
                       <input
                         type="checkbox"
                         checked={sUntimed}
@@ -452,21 +452,21 @@ export function ImportModal({
                   </div>
                 </div>
                 <div>
-                  <label className="block font-semibold text-stone-600 mb-1">City (offline lookup)</label>
+                  <label className="block font-semibold text-[var(--text-secondary)] mb-1">City (offline lookup)</label>
                   <input
                     type="text"
                     value={sCity}
                     onChange={(e) => setSCity(e.target.value)}
                     placeholder="e.g. Prague, Czechia"
-                    className="w-full px-2.5 py-1.5 border border-stone-200 rounded-md"
+                    className="w-full px-2.5 py-1.5 border border-[var(--border-hairline)] rounded-md"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-stone-600 mb-1">Rodden Rating</label>
+                  <label className="block font-semibold text-[var(--text-secondary)] mb-1">Rodden Rating</label>
                   <select
                     value={sRodden}
                     onChange={(e) => setSRodden(e.target.value as RoddenRating)}
-                    className="w-full px-2.5 py-1.5 border border-stone-200 rounded-md bg-white"
+                    className="w-full px-2.5 py-1.5 border border-[var(--border-hairline)] rounded-md bg-[var(--bg-surface)]"
                   >
                     {["AA", "A", "B", "C", "DD", "X", "XX", "Unrated"].map((r) => (
                       <option key={r} value={r}>
@@ -476,20 +476,20 @@ export function ImportModal({
                   </select>
                 </div>
                 <div className="col-span-2">
-                  <label className="block font-semibold text-stone-600 mb-1">Tags (comma-separated)</label>
+                  <label className="block font-semibold text-[var(--text-secondary)] mb-1">Tags (comma-separated)</label>
                   <input
                     type="text"
                     value={sTags}
                     onChange={(e) => setSTags(e.target.value)}
                     placeholder="e.g. musician, client-burnout"
-                    className="w-full px-2.5 py-1.5 border border-stone-200 rounded-md"
+                    className="w-full px-2.5 py-1.5 border border-[var(--border-hairline)] rounded-md"
                   />
                 </div>
               </div>
               <div className="flex justify-end pt-2">
                 <button
                   type="submit"
-                  className="px-4 py-1.5 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 font-semibold cursor-pointer"
+                  className="px-4 py-1.5 bg-[#3d4a63] dark:bg-[#8ea2c4] text-white dark:text-[#111214] rounded-md hover:bg-indigo-700 font-semibold cursor-pointer"
                 >
                   Enrich &amp; Add Chart
                 </button>

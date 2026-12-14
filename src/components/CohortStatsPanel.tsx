@@ -50,34 +50,34 @@ export function CohortStatsPanel({ filtered, allCharts }: CohortStatsPanelProps)
   const canUseInternal = filtered.length < allCharts.length && filtered.length > 0;
 
   return (
-    <div className="border-b border-stone-200 bg-white">
+    <div className="border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]">
       <div className="px-4 py-2 flex items-center justify-between gap-4 text-xs">
         <div className="flex items-center gap-4 flex-wrap">
-          <span className="font-semibold text-stone-800 tabular-nums">
+          <span className="font-semibold text-[var(--text-primary)] tabular-nums">
             {filtered.length.toLocaleString()}{" "}
-            <span className="font-normal text-stone-500">
+            <span className="font-normal text-[var(--text-muted)]">
               of {allCharts.length.toLocaleString()} charts
             </span>
           </span>
-          <span className="text-stone-400">|</span>
-          <span className="text-stone-600 tabular-nums">
-            Timed: <strong className="text-stone-800">{timedCount}</strong>
+          <span className="text-[var(--text-muted)]">|</span>
+          <span className="text-[var(--text-secondary)] tabular-nums">
+            Timed: <strong className="text-[var(--text-primary)]">{timedCount}</strong>
             {suspectedCount > 0 && (
-              <span className="ml-1 text-amber-700">
+              <span className="ml-1 text-[#947647] dark:text-[#c7a670]">
                 ({suspectedCount} at 12:00/00:00)
               </span>
             )}
           </span>
-          <span className="text-stone-600 tabular-nums">
-            Avg Rx: <strong className="text-amber-700">{avgRx}</strong>
+          <span className="text-[var(--text-secondary)] tabular-nums">
+            Avg Rx: <strong className="text-[#947647] dark:text-[#c7a670]">{avgRx}</strong>
           </span>
         </div>
 
         <button
           onClick={() => setExpanded((v) => !v)}
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded border border-stone-200 hover:bg-stone-50 text-stone-700 font-medium cursor-pointer"
+          className="flex items-center gap-1.5 px-2.5 py-1 rounded border border-[var(--border-hairline)] hover:bg-[var(--bg-canvas)] text-[var(--text-secondary)] font-medium cursor-pointer"
         >
-          <BarChart3 className="w-3.5 h-3.5 text-indigo-600" />
+          <BarChart3 className="w-3.5 h-3.5 text-[#3d4a63] dark:text-[#8ea2c4]" />
           Cohort Statistics
           {expanded ? (
             <ChevronUp className="w-3.5 h-3.5" />
@@ -88,16 +88,16 @@ export function CohortStatsPanel({ filtered, allCharts }: CohortStatsPanelProps)
       </div>
 
       {expanded && (
-        <div className="px-4 pb-3 pt-2 border-t border-stone-100 bg-stone-50/70">
+        <div className="px-4 pb-3 pt-2 border-t border-[var(--border-hairline)]/70 bg-[var(--bg-subtle)]/70">
           <div className="flex items-center justify-between flex-wrap gap-2 mb-2.5">
             <div className="flex items-center gap-2 text-xs">
-              <span className="text-stone-500 font-medium">Baseline:</span>
+              <span className="text-[var(--text-muted)] font-medium">Baseline:</span>
               <button
                 onClick={() => setBaselineMode("astronomical")}
                 className={`px-2 py-0.5 rounded border cursor-pointer ${
                   baselineMode === "astronomical"
-                    ? "bg-indigo-600 border-indigo-600 text-white"
-                    : "bg-white border-stone-200 text-stone-700"
+                    ? "bg-[#3d4a63] border-[#3d4a63] dark:bg-[#8ea2c4] dark:border-[#8ea2c4] text-white dark:text-[#111214]"
+                    : "bg-[var(--bg-surface)] border-[var(--border-hairline)] text-[var(--text-secondary)]"
                 }`}
               >
                 Astronomical Population
@@ -107,8 +107,8 @@ export function CohortStatsPanel({ filtered, allCharts }: CohortStatsPanelProps)
                 onClick={() => setBaselineMode("internal")}
                 className={`px-2 py-0.5 rounded border cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                   baselineMode === "internal"
-                    ? "bg-indigo-600 border-indigo-600 text-white"
-                    : "bg-white border-stone-200 text-stone-700"
+                    ? "bg-[#3d4a63] border-[#3d4a63] dark:bg-[#8ea2c4] dark:border-[#8ea2c4] text-white dark:text-[#111214]"
+                    : "bg-[var(--bg-surface)] border-[var(--border-hairline)] text-[var(--text-secondary)]"
                 }`}
                 title={
                   canUseInternal
@@ -122,8 +122,8 @@ export function CohortStatsPanel({ filtered, allCharts }: CohortStatsPanelProps)
                 onClick={() => setOutliersOnly((v) => !v)}
                 className={`ml-2 px-2 py-0.5 rounded border flex items-center gap-1 cursor-pointer ${
                   outliersOnly
-                    ? "bg-amber-100 border-amber-400 text-amber-900 font-medium"
-                    : "bg-white border-stone-200 text-stone-700"
+                    ? "badge-rx font-semibold font-medium"
+                    : "bg-[var(--bg-surface)] border-[var(--border-hairline)] text-[var(--text-secondary)]"
                 }`}
               >
                 <Sparkles className="w-3 h-3" /> Surface Notable Patterns
@@ -131,16 +131,16 @@ export function CohortStatsPanel({ filtered, allCharts }: CohortStatsPanelProps)
             </div>
 
             {filtered.length < 30 && (
-              <span className="text-[11px] text-amber-700 flex items-center gap-1">
+              <span className="text-[11px] text-[#947647] dark:text-[#c7a670] flex items-center gap-1">
                 <AlertTriangle className="w-3.5 h-3.5" />
                 Low sample size (n = {filtered.length} &lt; 30) — exploratory only
               </span>
             )}
           </div>
 
-          <div className="overflow-x-auto max-h-64 overflow-y-auto rounded border border-stone-200 bg-white">
+          <div className="overflow-x-auto max-h-64 overflow-y-auto rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
             <table className="w-full text-xs text-left">
-              <thead className="bg-stone-100 text-stone-600 sticky top-0">
+              <thead className="bg-[var(--bg-subtle)] text-[var(--text-secondary)] sticky top-0">
                 <tr>
                   <th className="py-1.5 px-2.5 font-semibold">Signature</th>
                   <th className="py-1.5 px-2.5 font-semibold">Category</th>
@@ -151,38 +151,38 @@ export function CohortStatsPanel({ filtered, allCharts }: CohortStatsPanelProps)
                   <th className="py-1.5 px-2.5 font-semibold text-right">p-value</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-stone-100 tabular-nums">
+              <tbody className="divide-y divide-[var(--border-hairline)]/60 tabular-nums">
                 {stats.map((row) => {
                   const sig = row.pValue < 0.05;
                   return (
-                    <tr key={row.label} className={sig ? "bg-amber-50/50" : ""}>
-                      <td className="py-1.5 px-2.5 font-medium text-stone-800">
+                    <tr key={row.label} className={sig ? "bg-[#f7f1e3]/50 dark:bg-[#c7a670]/10" : ""}>
+                      <td className="py-1.5 px-2.5 font-medium text-[var(--text-primary)]">
                         {row.label}
                       </td>
-                      <td className="py-1.5 px-2.5 text-stone-500">{row.category}</td>
-                      <td className="py-1.5 px-2.5 text-right text-stone-600">
+                      <td className="py-1.5 px-2.5 text-[var(--text-muted)]">{row.category}</td>
+                      <td className="py-1.5 px-2.5 text-right text-[var(--text-secondary)]">
                         {row.observedCount}/{row.denominator}
                       </td>
-                      <td className="py-1.5 px-2.5 text-right font-semibold text-stone-900">
+                      <td className="py-1.5 px-2.5 text-right font-semibold text-[var(--text-primary)]">
                         {row.observedPct}%
                       </td>
-                      <td className="py-1.5 px-2.5 text-right text-stone-500">
+                      <td className="py-1.5 px-2.5 text-right text-[var(--text-muted)]">
                         {row.expectedPct}%
                       </td>
                       <td
                         className={`py-1.5 px-2.5 text-right font-semibold ${
                           row.lift >= 1.35
-                            ? "text-emerald-700"
+                            ? "text-[#2f6357] dark:text-[#95cfc0]"
                             : row.lift <= 0.65
                             ? "text-rose-700"
-                            : "text-stone-700"
+                            : "text-[var(--text-secondary)]"
                         }`}
                       >
                         {row.lift}×
                       </td>
                       <td
                         className={`py-1.5 px-2.5 text-right ${
-                          sig ? "font-bold text-indigo-700" : "text-stone-500"
+                          sig ? "font-bold text-[#3d4a63] dark:text-[#8ea2c4]" : "text-[var(--text-muted)]"
                         }`}
                       >
                         {row.pValue < 0.001 ? "<0.001" : row.pValue.toFixed(3)}

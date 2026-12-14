@@ -64,15 +64,15 @@ export function FilterSidebar({
   };
 
   return (
-    <aside className="w-72 shrink-0 border-r border-stone-200 bg-white flex flex-col h-full overflow-y-auto">
-      <div className="p-3 border-b border-stone-200 flex items-center justify-between sticky top-0 bg-white z-10">
-        <span className="text-xs font-semibold uppercase tracking-wider text-stone-500">
+    <aside className="w-72 shrink-0 border-r border-[var(--border-hairline)] bg-[var(--bg-surface)] flex flex-col h-full overflow-y-auto">
+      <div className="p-3 border-b border-[var(--border-hairline)] flex items-center justify-between sticky top-0 bg-[var(--bg-surface)] z-10">
+        <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
           Filters {activeFilterCount > 0 ? `(${activeFilterCount})` : ""}
         </span>
         {activeFilterCount > 0 && (
           <button
             onClick={() => onChange(DEFAULT_FILTER_STATE)}
-            className="text-xs text-indigo-600 hover:text-indigo-800 flex items-center gap-1 font-medium cursor-pointer"
+            className="text-xs text-[#3d4a63] hover:text-[#1c1b19] dark:text-[#8ea2c4] dark:hover:text-[#eae8e3] flex items-center gap-1 font-medium cursor-pointer"
           >
             <RotateCcw className="w-3 h-3" /> Reset
           </button>
@@ -83,13 +83,13 @@ export function FilterSidebar({
         {/* Search */}
         <div>
           <div className="relative">
-            <Search className="w-3.5 h-3.5 text-stone-400 absolute left-2.5 top-2.5" />
+            <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-2.5 top-2.5" />
             <input
               type="text"
               value={filters.search}
               onChange={(e) => set("search", e.target.value)}
               placeholder="Search name, notes, tags, city..."
-              className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-stone-50 border border-stone-200 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-400"
+              className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-400"
             />
           </div>
         </div>
@@ -97,25 +97,25 @@ export function FilterSidebar({
         {/* Saved Views */}
         {savedViews.length > 0 && (
           <div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-stone-400 mb-1.5">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1.5">
               Saved Views
             </div>
             <div className="space-y-1">
               {savedViews.map((v) => (
                 <div
                   key={v.id}
-                  className="flex items-center justify-between group rounded px-2 py-1 hover:bg-stone-100"
+                  className="flex items-center justify-between group rounded px-2 py-1 hover:bg-[var(--bg-subtle)]"
                 >
                   <button
                     onClick={() => onChange(v.filters)}
-                    className="text-xs text-stone-700 font-medium truncate text-left flex items-center gap-1.5 cursor-pointer"
+                    className="text-xs text-[var(--text-secondary)] font-medium truncate text-left flex items-center gap-1.5 cursor-pointer"
                   >
-                    <Bookmark className="w-3 h-3 text-indigo-500 shrink-0" />
+                    <Bookmark className="w-3 h-3 text-[#5b6478] dark:text-[#8ea2c4] shrink-0" />
                     {v.name}
                   </button>
                   <button
                     onClick={() => onDeleteView(v.id)}
-                    className="opacity-0 group-hover:opacity-100 text-stone-400 hover:text-red-600 cursor-pointer"
+                    className="opacity-0 group-hover:opacity-100 text-[var(--text-muted)] hover:text-red-600 cursor-pointer"
                     title="Delete view"
                   >
                     <Trash2 className="w-3 h-3" />
@@ -129,16 +129,16 @@ export function FilterSidebar({
         {/* Retrograde Planets */}
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
               Retrograde (℞)
             </span>
-            <div className="flex text-[10px] border border-stone-200 rounded overflow-hidden">
+            <div className="flex text-[10px] border border-[var(--border-hairline)] rounded overflow-hidden">
               <button
                 onClick={() => set("rxMode", "all")}
                 className={`px-1.5 py-0.5 cursor-pointer ${
                   filters.rxMode === "all"
-                    ? "bg-indigo-600 text-white"
-                    : "bg-white text-stone-600"
+                    ? "bg-[#3d4a63] dark:bg-[#8ea2c4] text-white dark:text-[#111214]"
+                    : "bg-[var(--bg-surface)] text-[var(--text-secondary)]"
                 }`}
               >
                 AND
@@ -147,8 +147,8 @@ export function FilterSidebar({
                 onClick={() => set("rxMode", "any")}
                 className={`px-1.5 py-0.5 cursor-pointer ${
                   filters.rxMode === "any"
-                    ? "bg-indigo-600 text-white"
-                    : "bg-white text-stone-600"
+                    ? "bg-[#3d4a63] dark:bg-[#8ea2c4] text-white dark:text-[#111214]"
+                    : "bg-[var(--bg-surface)] text-[var(--text-secondary)]"
                 }`}
               >
                 OR
@@ -164,8 +164,8 @@ export function FilterSidebar({
                   onClick={() => set("rxPlanets", toggleItem(filters.rxPlanets, p))}
                   className={`px-2 py-1 rounded text-xs font-medium border transition cursor-pointer ${
                     active
-                      ? "bg-amber-100 border-amber-400 text-amber-900"
-                      : "bg-stone-50 border-stone-200 text-stone-600 hover:bg-stone-100"
+                      ? "badge-rx font-semibold"
+                      : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
                   }`}
                 >
                   {PLANET_GLYPHS[p]} {p.slice(0, 3)}
@@ -175,9 +175,9 @@ export function FilterSidebar({
           </div>
 
           <div className="mt-2.5 space-y-1.5">
-            <div className="flex items-center justify-between text-xs text-stone-600">
+            <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
               <span>Total Rx Count</span>
-              <span className="font-mono font-semibold text-stone-800">
+              <span className="font-mono font-semibold text-[var(--text-primary)]">
                 {filters.rxCountMin} – {filters.rxCountMax}
               </span>
             </div>
@@ -195,7 +195,7 @@ export function FilterSidebar({
                     rxCountMax: Math.max(v, filters.rxCountMax),
                   });
                 }}
-                className="w-full accent-indigo-600"
+                className="w-full accent-[#3d4a63] dark:accent-[#8ea2c4]"
               />
               <input
                 type="range"
@@ -210,7 +210,7 @@ export function FilterSidebar({
                     rxCountMin: Math.min(v, filters.rxCountMin),
                   });
                 }}
-                className="w-full accent-indigo-600"
+                className="w-full accent-[#3d4a63] dark:accent-[#8ea2c4]"
               />
             </div>
           </div>
@@ -219,7 +219,7 @@ export function FilterSidebar({
         {/* Stationary Planets */}
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
               Stationary (±{filters.stationWindowDays}d)
             </span>
             <select
@@ -227,7 +227,7 @@ export function FilterSidebar({
               onChange={(e) =>
                 set("stationType", e.target.value as FilterState["stationType"])
               }
-              className="text-[11px] border border-stone-200 rounded px-1 py-0.5 bg-white text-stone-700"
+              className="text-[11px] border border-[var(--border-hairline)] rounded px-1 py-0.5 bg-[var(--bg-surface)] text-[var(--text-secondary)]"
             >
               <option value="any">SR / SD</option>
               <option value="SR">SR only</option>
@@ -240,7 +240,7 @@ export function FilterSidebar({
             max={7}
             value={filters.stationWindowDays}
             onChange={(e) => set("stationWindowDays", Number(e.target.value))}
-            className="w-full accent-rose-600 mb-1.5"
+            className="w-full accent-[#8e4137] dark:accent-[#d4766a] mb-1.5"
           />
           <div className="flex flex-wrap gap-1">
             {RETROGRADE_PLANETS.map((p) => {
@@ -253,8 +253,8 @@ export function FilterSidebar({
                   }
                   className={`px-2 py-1 rounded text-xs font-medium border transition cursor-pointer ${
                     active
-                      ? "bg-rose-100 border-rose-400 text-rose-900"
-                      : "bg-stone-50 border-stone-200 text-stone-600 hover:bg-stone-100"
+                      ? "badge-station font-semibold"
+                      : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
                   }`}
                 >
                   {PLANET_GLYPHS[p]} {p.slice(0, 3)}
@@ -266,7 +266,7 @@ export function FilterSidebar({
 
         {/* Eclipses & Prenatal Lunations */}
         <div>
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500 block mb-1.5">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] block mb-1.5">
             Eclipses &amp; Prenatal
           </span>
           <div className="flex flex-wrap gap-1 mb-2">
@@ -276,33 +276,33 @@ export function FilterSidebar({
                 onClick={() => set("eclipseWindowDays", days)}
                 className={`px-2 py-1 rounded text-xs border cursor-pointer ${
                   filters.eclipseWindowDays === days
-                    ? "bg-violet-100 border-violet-400 text-violet-900 font-medium"
-                    : "bg-stone-50 border-stone-200 text-stone-600 hover:bg-stone-100"
+                    ? "badge-eclipse font-semibold font-medium"
+                    : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
                 }`}
               >
                 {days === null ? "Any" : `±${days}d`}
               </button>
             ))}
           </div>
-          <label className="flex items-center gap-2 text-xs text-stone-700 cursor-pointer mb-2">
+          <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer mb-2">
             <input
               type="checkbox"
               checked={filters.pseContactOnly}
               onChange={(e) => set("pseContactOnly", e.target.checked)}
-              className="rounded accent-violet-600"
+              className="rounded accent-[#574573] dark:accent-[#a68fcc]"
             />
             Prenatal Solar Eclipse hits natal planet/angle
           </label>
           <div className="flex items-center gap-1.5 text-xs">
-            <span className="text-stone-500">Syzygy (SAN):</span>
+            <span className="text-[var(--text-muted)]">Syzygy (SAN):</span>
             {(["any", "NM", "FM"] as const).map((t) => (
               <button
                 key={t}
                 onClick={() => set("prenatalSyzygyType", t)}
                 className={`px-2 py-0.5 rounded border cursor-pointer ${
                   filters.prenatalSyzygyType === t
-                    ? "bg-indigo-100 border-indigo-400 text-indigo-900 font-medium"
-                    : "bg-stone-50 border-stone-200 text-stone-600"
+                    ? "badge-nodal font-semibold font-medium"
+                    : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)]"
                 }`}
               >
                 {t === "any" ? "All" : t === "NM" ? "New" : "Full"}
@@ -313,7 +313,7 @@ export function FilterSidebar({
 
         {/* Out-of-Bounds */}
         <div>
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500 block mb-1.5">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] block mb-1.5">
             Out-of-Bounds (OOB)
           </span>
           <div className="flex flex-wrap gap-1">
@@ -326,8 +326,8 @@ export function FilterSidebar({
                     onClick={() => set("oobPlanets", toggleItem(filters.oobPlanets, p))}
                     className={`px-2 py-1 rounded text-xs font-medium border cursor-pointer ${
                       active
-                        ? "bg-teal-100 border-teal-400 text-teal-900"
-                        : "bg-stone-50 border-stone-200 text-stone-600 hover:bg-stone-100"
+                        ? "badge-oob font-semibold"
+                        : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
                     }`}
                   >
                     {PLANET_GLYPHS[p]} {p.slice(0, 3)}
@@ -340,7 +340,7 @@ export function FilterSidebar({
 
         {/* Sect & Data Confidence */}
         <div className="space-y-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500 block">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] block">
             Sect &amp; Confidence
           </span>
           <div className="flex gap-1">
@@ -350,46 +350,46 @@ export function FilterSidebar({
                 onClick={() => set("sect", s)}
                 className={`flex-1 py-1 rounded text-xs border capitalize cursor-pointer ${
                   filters.sect === s
-                    ? "bg-indigo-100 border-indigo-400 text-indigo-900 font-medium"
-                    : "bg-stone-50 border-stone-200 text-stone-600"
+                    ? "badge-nodal font-semibold font-medium"
+                    : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)]"
                 }`}
               >
                 {s}
               </button>
             ))}
           </div>
-          <label className="flex items-center gap-2 text-xs text-stone-700 cursor-pointer">
+          <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
             <input
               type="checkbox"
               checked={filters.roddenHighConfidence}
               onChange={(e) => set("roddenHighConfidence", e.target.checked)}
-              className="rounded accent-indigo-600"
+              className="rounded accent-[#3d4a63] dark:accent-[#8ea2c4]"
             />
             Rodden AA / A only
           </label>
-          <label className="flex items-center gap-2 text-xs text-stone-700 cursor-pointer">
+          <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
             <input
               type="checkbox"
               checked={filters.excludeUntimed}
               onChange={(e) => set("excludeUntimed", e.target.checked)}
-              className="rounded accent-indigo-600"
+              className="rounded accent-[#3d4a63] dark:accent-[#8ea2c4]"
             />
             Exclude untimed charts
           </label>
           <label
-            className="flex items-center gap-2 text-xs text-stone-700 cursor-pointer pl-4"
+            className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer pl-4"
             title="Astro Gold defaults unknown birth times to 12:00 or 00:00. Charts you manually confirm in the Dossier are kept."
           >
             <input
               type="checkbox"
               checked={filters.excludeNoonMidnight}
               onChange={(e) => set("excludeNoonMidnight", e.target.checked)}
-              className="rounded accent-amber-600"
+              className="rounded accent-[#947647] dark:accent-[#c7a670]"
             />
             <span>
               Also exclude 12:00 / 00:00
               {suspectedUntimedCount > 0 && (
-                <span className="ml-1 text-[11px] text-amber-700 font-medium">
+                <span className="ml-1 text-[11px] text-[#947647] dark:text-[#c7a670] font-medium">
                   ({suspectedUntimedCount})
                 </span>
               )}
@@ -399,7 +399,7 @@ export function FilterSidebar({
 
         {/* Lunar Phase */}
         <div>
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500 block mb-1.5">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] block mb-1.5">
             Lunar Phase
           </span>
           <div className="flex flex-wrap gap-1">
@@ -413,8 +413,8 @@ export function FilterSidebar({
                   }
                   className={`px-2 py-0.5 rounded text-[11px] border cursor-pointer ${
                     active
-                      ? "bg-indigo-100 border-indigo-400 text-indigo-900 font-medium"
-                      : "bg-stone-50 border-stone-200 text-stone-600"
+                      ? "badge-nodal font-semibold font-medium"
+                      : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)]"
                   }`}
                 >
                   {lp}
@@ -427,16 +427,16 @@ export function FilterSidebar({
         {/* Lunar Nodes Subsection */}
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
               Lunar Nodes (±{filters.nodalOrb}°)
             </span>
-            <div className="flex text-[10px] border border-stone-200 rounded overflow-hidden">
+            <div className="flex text-[10px] border border-[var(--border-hairline)] rounded overflow-hidden">
               <button
                 onClick={() => onChangeNodeMode("mean")}
                 className={`px-1.5 py-0.5 cursor-pointer ${
                   nodeMode === "mean"
-                    ? "bg-indigo-600 text-white"
-                    : "bg-white text-stone-600"
+                    ? "bg-[#3d4a63] dark:bg-[#8ea2c4] text-white dark:text-[#111214]"
+                    : "bg-[var(--bg-surface)] text-[var(--text-secondary)]"
                 }`}
               >
                 Mean
@@ -445,8 +445,8 @@ export function FilterSidebar({
                 onClick={() => onChangeNodeMode("true")}
                 className={`px-1.5 py-0.5 cursor-pointer ${
                   nodeMode === "true"
-                    ? "bg-indigo-600 text-white"
-                    : "bg-white text-stone-600"
+                    ? "bg-[#3d4a63] dark:bg-[#8ea2c4] text-white dark:text-[#111214]"
+                    : "bg-[var(--bg-surface)] text-[var(--text-secondary)]"
                 }`}
               >
                 True
@@ -455,15 +455,15 @@ export function FilterSidebar({
           </div>
 
           <div className="flex items-center gap-1 mb-2 text-[11px]">
-            <span className="text-stone-500 mr-1">Orb:</span>
+            <span className="text-[var(--text-muted)] mr-1">Orb:</span>
             {[3, 5, 8].map((orb) => (
               <button
                 key={orb}
                 onClick={() => set("nodalOrb", orb)}
                 className={`px-2 py-0.5 rounded border cursor-pointer tabular-nums ${
                   filters.nodalOrb === orb
-                    ? "bg-indigo-100 border-indigo-400 text-indigo-900 font-semibold"
-                    : "bg-stone-50 border-stone-200 text-stone-600 hover:bg-stone-100"
+                    ? "badge-nodal font-semibold font-semibold"
+                    : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
                 }`}
               >
                 ±{orb}°
@@ -471,13 +471,13 @@ export function FilterSidebar({
             ))}
           </div>
 
-          <div className="space-y-1.5 text-xs text-stone-700">
+          <div className="space-y-1.5 text-xs text-[var(--text-secondary)]">
             <label className="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
                 checked={filters.hasConjunctNorthNode}
                 onChange={(e) => set("hasConjunctNorthNode", e.target.checked)}
-                className="rounded accent-indigo-600"
+                className="rounded accent-[#3d4a63] dark:accent-[#8ea2c4]"
               />
               Planet Conjunct North Node (☌ ☊)
             </label>
@@ -486,7 +486,7 @@ export function FilterSidebar({
                 type="checkbox"
                 checked={filters.hasConjunctSouthNode}
                 onChange={(e) => set("hasConjunctSouthNode", e.target.checked)}
-                className="rounded accent-indigo-600"
+                className="rounded accent-[#3d4a63] dark:accent-[#8ea2c4]"
               />
               Planet Conjunct South Node (☌ ☋)
             </label>
@@ -495,7 +495,7 @@ export function FilterSidebar({
                 type="checkbox"
                 checked={filters.hasBending}
                 onChange={(e) => set("hasBending", e.target.checked)}
-                className="rounded accent-indigo-600"
+                className="rounded accent-[#3d4a63] dark:accent-[#8ea2c4]"
               />
               Planet at the Bendings (□ Nodes)
             </label>
@@ -504,16 +504,16 @@ export function FilterSidebar({
 
         {/* Structural Flags */}
         <div>
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500 block mb-1.5">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] block mb-1.5">
             Structural Signatures
           </span>
-          <div className="space-y-1.5 text-xs text-stone-700">
+          <div className="space-y-1.5 text-xs text-[var(--text-secondary)]">
             <label className="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
                 checked={filters.hasStellium}
                 onChange={(e) => set("hasStellium", e.target.checked)}
-                className="rounded accent-indigo-600"
+                className="rounded accent-[#3d4a63] dark:accent-[#8ea2c4]"
               />
               Has Stellium (3+ in sign)
             </label>
@@ -522,7 +522,7 @@ export function FilterSidebar({
                 type="checkbox"
                 checked={filters.hasElementVoid}
                 onChange={(e) => set("hasElementVoid", e.target.checked)}
-                className="rounded accent-indigo-600"
+                className="rounded accent-[#3d4a63] dark:accent-[#8ea2c4]"
               />
               Has Element Void
             </label>
@@ -531,7 +531,7 @@ export function FilterSidebar({
                 type="checkbox"
                 checked={filters.hasAnaretic}
                 onChange={(e) => set("hasAnaretic", e.target.checked)}
-                className="rounded accent-indigo-600"
+                className="rounded accent-[#3d4a63] dark:accent-[#8ea2c4]"
               />
               Anaretic Planet (29°)
             </label>
@@ -541,7 +541,7 @@ export function FilterSidebar({
         {/* User Tags */}
         {availableTags.length > 0 && (
           <div>
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500 block mb-1.5">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] block mb-1.5">
               Tags
             </span>
             <div className="flex flex-wrap gap-1">
@@ -553,8 +553,8 @@ export function FilterSidebar({
                     onClick={() => set("tags", toggleItem(filters.tags, tag))}
                     className={`px-2 py-0.5 rounded-full text-xs border cursor-pointer ${
                       active
-                        ? "bg-stone-900 border-stone-900 text-white"
-                        : "bg-stone-50 border-stone-200 text-stone-700 hover:bg-stone-100"
+                        ? "bg-[#1c1b19] border-[#1c1b19] text-[#f7f6f2] dark:bg-[#eae8e3] dark:border-[#eae8e3] dark:text-[#111214]"
+                        : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
                     }`}
                   >
                     #{tag} <span className="opacity-60">{count}</span>
@@ -567,14 +567,14 @@ export function FilterSidebar({
 
         {/* Save Current View */}
         {activeFilterCount > 0 && (
-          <div className="pt-2 border-t border-stone-200">
+          <div className="pt-2 border-t border-[var(--border-hairline)]">
             <div className="flex gap-1">
               <input
                 type="text"
                 value={newViewName}
                 onChange={(e) => setNewViewName(e.target.value)}
                 placeholder="Save view as..."
-                className="flex-1 px-2 py-1 text-xs border border-stone-200 rounded bg-stone-50"
+                className="flex-1 px-2 py-1 text-xs border border-[var(--border-hairline)] rounded bg-[var(--bg-canvas)]"
               />
               <button
                 onClick={() => {
@@ -582,7 +582,7 @@ export function FilterSidebar({
                   onSaveView(newViewName.trim());
                   setNewViewName("");
                 }}
-                className="px-2.5 py-1 text-xs bg-indigo-600 text-white rounded hover:bg-indigo-700 font-medium cursor-pointer"
+                className="px-2.5 py-1 text-xs bg-[#3d4a63] dark:bg-[#8ea2c4] text-white dark:text-[#111214] rounded hover:bg-indigo-700 font-medium cursor-pointer"
               >
                 Save
               </button>

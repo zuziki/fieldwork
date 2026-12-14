@@ -16,6 +16,8 @@ import {
   ArrowUpDown,
   Plus,
   Trash2,
+  Sun,
+  Moon,
 } from "lucide-react";
 import {
   DEFAULT_FILTER_STATE,
@@ -62,6 +64,20 @@ export function FieldworkApp() {
   const [mode, setMode] = React.useState<"workbench" | "skyfinder">("workbench");
   const [zodiacMode, setZodiacMode] = React.useState<ZodiacMode>("tropical");
   const [nodeMode, setNodeMode] = React.useState<NodeMode>("mean");
+  const [isDark, setIsDark] = React.useState(false);
+
+  React.useEffect(() => {
+    setIsDark(document.documentElement.classList.contains("dark"));
+  }, []);
+
+  const toggleTheme = () => {
+    const next = !isDark;
+    setIsDark(next);
+    document.documentElement.classList.toggle("dark", next);
+    try {
+      localStorage.setItem("fieldwork-theme", next ? "dark" : "light");
+    } catch {}
+  };
   const [collections, setCollections] = React.useState<CollectionRecord[]>([]);
   const [activeCollectionId, setActiveCollectionId] = React.useState<string>("");
   const [charts, setCharts] = React.useState<ChartRecord[]>([]);
@@ -432,31 +448,31 @@ export function FieldworkApp() {
   };
 
   return (
-    <div className="h-screen flex flex-col bg-stone-50 text-stone-900 overflow-hidden">
+    <div className="h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] overflow-hidden">
       {/* Top Navigation Bar */}
-      <header className="h-14 shrink-0 border-b border-stone-200 bg-white px-4 flex items-center justify-between gap-3">
+      <header className="h-14 shrink-0 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-stone-900 text-amber-300 flex items-center justify-center font-bold text-sm">
+            <div className="w-7 h-7 rounded-lg bg-[#1c1b19] dark:bg-[#272a30] text-[#c7a670] border border-transparent dark:border-[#363942] flex items-center justify-center font-bold text-sm">
               ℞
             </div>
             <div>
               <div className="font-bold text-sm leading-tight tracking-tight">
                 Fieldwork
               </div>
-              <div className="text-[10px] text-emerald-700 font-medium flex items-center gap-0.5">
+              <div className="text-[10px] text-[#2f6357] dark:text-[#95cfc0] font-medium flex items-center gap-0.5">
                 <ShieldCheck className="w-2.5 h-2.5" /> 100% Local · 0 bytes sent
               </div>
             </div>
           </div>
 
-          <nav className="flex bg-stone-100 p-0.5 rounded-lg text-xs font-medium">
+          <nav className="flex bg-[var(--bg-subtle)] p-0.5 rounded-lg text-xs font-medium">
             <button
               onClick={() => setMode("workbench")}
               className={`px-3 py-1 rounded-md flex items-center gap-1.5 cursor-pointer ${
                 mode === "workbench"
-                  ? "bg-white text-stone-900 shadow-sm"
-                  : "text-stone-600"
+                  ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm"
+                  : "text-[var(--text-secondary)]"
               }`}
             >
               <Database className="w-3.5 h-3.5" /> Collection Workbench
@@ -465,8 +481,8 @@ export function FieldworkApp() {
               onClick={() => setMode("skyfinder")}
               className={`px-3 py-1 rounded-md flex items-center gap-1.5 cursor-pointer ${
                 mode === "skyfinder"
-                  ? "bg-white text-stone-900 shadow-sm"
-                  : "text-stone-600"
+                  ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm"
+                  : "text-[var(--text-secondary)]"
               }`}
             >
               <Compass className="w-3.5 h-3.5" /> Sky Finder
@@ -476,13 +492,13 @@ export function FieldworkApp() {
 
         <div className="flex items-center gap-2 text-xs">
           {/* Zodiac Mode */}
-          <div className="hidden sm:flex border border-stone-200 rounded-md overflow-hidden">
+          <div className="hidden sm:flex border border-[var(--border-hairline)] rounded-md overflow-hidden">
             <button
               onClick={() => setZodiacMode("tropical")}
               className={`px-2 py-1 cursor-pointer ${
                 zodiacMode === "tropical"
-                  ? "bg-stone-800 text-white"
-                  : "bg-white text-stone-600"
+                  ? "bg-[#1c1b19] text-[#f7f6f2] dark:bg-[#eae8e3] dark:text-[#111214]"
+                  : "bg-[var(--bg-surface)] text-[var(--text-secondary)]"
               }`}
             >
               Tropical
@@ -491,8 +507,8 @@ export function FieldworkApp() {
               onClick={() => setZodiacMode("sidereal")}
               className={`px-2 py-1 cursor-pointer ${
                 zodiacMode === "sidereal"
-                  ? "bg-stone-800 text-white"
-                  : "bg-white text-stone-600"
+                  ? "bg-[#1c1b19] text-[#f7f6f2] dark:bg-[#eae8e3] dark:text-[#111214]"
+                  : "bg-[var(--bg-surface)] text-[var(--text-secondary)]"
               }`}
             >
               Sidereal
@@ -509,7 +525,7 @@ export function FieldworkApp() {
                 setFilters(DEFAULT_FILTER_STATE);
                 refreshData(e.target.value);
               }}
-              className="px-2 py-1 border border-stone-200 rounded-md bg-stone-50 text-stone-700 max-w-44 truncate"
+              className="px-2 py-1 border border-[var(--border-hairline)] rounded-md bg-[var(--bg-canvas)] text-[var(--text-secondary)] max-w-44 truncate"
               title="Switch active collection / database"
             >
               {collections.map((c) => (
@@ -520,7 +536,7 @@ export function FieldworkApp() {
             </select>
             <button
               onClick={handleCreateCollection}
-              className="p-1.5 border border-stone-200 hover:bg-stone-100 rounded-md text-stone-600 cursor-pointer"
+              className="p-1.5 border border-[var(--border-hairline)] hover:bg-[var(--bg-subtle)] rounded-md text-[var(--text-secondary)] cursor-pointer"
               title="Create new separate collection / database"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -528,7 +544,7 @@ export function FieldworkApp() {
             <button
               onClick={handleDeleteOrClearCollection}
               disabled={collections.length === 1 && charts.length === 0}
-              className="p-1.5 border border-stone-200 hover:bg-red-50 hover:text-red-600 hover:border-red-200 rounded-md text-stone-500 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+              className="p-1.5 border border-[var(--border-hairline)] hover:bg-red-50 hover:text-red-600 hover:border-red-200 rounded-md text-[var(--text-muted)] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
               title={
                 collections.length > 1
                   ? "Delete active collection"
@@ -541,7 +557,7 @@ export function FieldworkApp() {
 
           <button
             onClick={() => setImportOpen(true)}
-            className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-md font-semibold flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-1.5 bg-[#3d4a63] hover:bg-[#2e394e] dark:bg-[#8ea2c4] dark:hover:bg-[#a3b5d4] text-white dark:text-[#111214] rounded-md font-semibold flex items-center gap-1.5 cursor-pointer"
           >
             <Upload className="w-3.5 h-3.5" /> Import
           </button>
@@ -561,7 +577,7 @@ export function FieldworkApp() {
                     `fieldwork-enriched-${new Date().toISOString().slice(0, 10)}.csv`
                   );
                 }}
-                className="px-2.5 py-1.5 border border-stone-200 hover:bg-stone-50 rounded-md font-medium text-stone-700 flex items-center gap-1 cursor-pointer"
+                className="px-2.5 py-1.5 border border-[var(--border-hairline)] hover:bg-[var(--bg-canvas)] rounded-md font-medium text-[var(--text-secondary)] flex items-center gap-1 cursor-pointer"
                 title="Export filtered charts with all computed astronomical columns"
               >
                 <Download className="w-3.5 h-3.5" /> Enriched CSV
@@ -579,7 +595,7 @@ export function FieldworkApp() {
                     `fieldwork-anonymized-${new Date().toISOString().slice(0, 10)}.csv`
                   );
                 }}
-                className="hidden lg:flex px-2.5 py-1.5 border border-stone-200 hover:bg-stone-50 rounded-md font-medium text-stone-700 items-center gap-1 cursor-pointer"
+                className="hidden lg:flex px-2.5 py-1.5 border border-[var(--border-hairline)] hover:bg-[var(--bg-canvas)] rounded-md font-medium text-[var(--text-secondary)] items-center gap-1 cursor-pointer"
                 title="GDPR-safe export: strips names, cities, notes, and exact timestamps"
               >
                 <EyeOff className="w-3.5 h-3.5" /> Anonymized
@@ -590,13 +606,13 @@ export function FieldworkApp() {
           {/* Local Backup / Restore */}
           <button
             onClick={handleBackupDownload}
-            className="p-1.5 border border-stone-200 hover:bg-stone-50 rounded-md text-stone-600 cursor-pointer"
+            className="p-1.5 border border-[var(--border-hairline)] hover:bg-[var(--bg-canvas)] rounded-md text-[var(--text-secondary)] cursor-pointer"
             title="Download full JSON backup"
           >
             <HardDriveDownload className="w-3.5 h-3.5" />
           </button>
           <label
-            className="p-1.5 border border-stone-200 hover:bg-stone-50 rounded-md text-stone-600 cursor-pointer"
+            className="p-1.5 border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)] rounded-md text-[var(--text-secondary)] cursor-pointer"
             title="Restore from JSON backup"
           >
             <HardDriveUpload className="w-3.5 h-3.5" />
@@ -610,6 +626,15 @@ export function FieldworkApp() {
               }}
             />
           </label>
+
+          <button
+            onClick={toggleTheme}
+            className="p-1.5 border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)] rounded-md text-[var(--text-secondary)] cursor-pointer"
+            title={isDark ? "Switch to Light Mode (Paper)" : "Switch to Dark Mode (Obsidian)"}
+            aria-label="Toggle color theme"
+          >
+            {isDark ? <Sun className="w-3.5 h-3.5 text-[#c7a670]" /> : <Moon className="w-3.5 h-3.5" />}
+          </button>
         </div>
       </header>
 
@@ -642,35 +667,35 @@ export function FieldworkApp() {
 
             {/* Bulk Tag Bar */}
             {selectedRowIds.size > 0 && (
-              <div className="px-4 py-2 bg-indigo-50 border-b border-indigo-200 flex items-center gap-3 text-xs">
+              <div className="px-4 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border-hairline)] flex items-center gap-3 text-xs">
                 <span className="font-semibold text-indigo-900">
                   {selectedRowIds.size} selected
                 </span>
                 <div className="flex items-center gap-1.5">
-                  <Tag className="w-3.5 h-3.5 text-indigo-600" />
+                  <Tag className="w-3.5 h-3.5 text-[#3d4a63] dark:text-[#8ea2c4]" />
                   <input
                     type="text"
                     value={bulkTagInput}
                     onChange={(e) => setBulkTagInput(e.target.value)}
                     placeholder="Add tag to selected..."
-                    className="px-2 py-1 border border-indigo-200 rounded bg-white"
+                    className="px-2 py-1 border border-indigo-200 rounded bg-[var(--bg-surface)]"
                   />
                   <button
                     onClick={handleBulkTag}
-                    className="px-2.5 py-1 bg-indigo-600 text-white rounded font-medium hover:bg-indigo-700 cursor-pointer"
+                    className="px-2.5 py-1 bg-[#3d4a63] dark:bg-[#8ea2c4] text-white dark:text-[#111214] rounded font-medium hover:bg-indigo-700 cursor-pointer"
                   >
                     Apply Tag
                   </button>
                 </div>
                 <button
                   onClick={handleBulkDelete}
-                  className="px-2.5 py-1 bg-white border border-red-200 text-red-700 hover:bg-red-50 rounded font-medium flex items-center gap-1 cursor-pointer"
+                  className="px-2.5 py-1 bg-[var(--bg-surface)] border border-red-200 text-red-700 hover:bg-red-50 rounded font-medium flex items-center gap-1 cursor-pointer"
                 >
                   <Trash2 className="w-3 h-3" /> Delete Selected
                 </button>
                 <button
                   onClick={() => setSelectedRowIds(new Set())}
-                  className="ml-auto text-indigo-700 hover:underline cursor-pointer"
+                  className="ml-auto text-[#3d4a63] dark:text-[#8ea2c4] hover:underline cursor-pointer"
                 >
                   Clear selection
                 </button>
@@ -681,13 +706,13 @@ export function FieldworkApp() {
             {charts.length === 0 ? (
               <div className="flex-1 flex items-center justify-center p-8">
                 <div className="max-w-md text-center space-y-4">
-                  <div className="w-12 h-12 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center mx-auto text-2xl font-bold">
+                  <div className="w-12 h-12 rounded-2xl bg-indigo-100 text-[#3d4a63] dark:text-[#8ea2c4] flex items-center justify-center mx-auto text-2xl font-bold">
                     ℞
                   </div>
-                  <h1 className="text-xl font-bold text-stone-900">
+                  <h1 className="text-xl font-bold text-[var(--text-primary)]">
                     Welcome to Fieldwork
                   </h1>
-                  <p className="text-sm text-stone-600">
+                  <p className="text-sm text-[var(--text-secondary)]">
                     Drop native <code>.SFcht</code> (Astro Gold / Solar Fire), <code>.qck</code>,{" "}
                     <code>.csv</code>, <code>.xlsx</code>, or <code>.aaf</code> files to
                     auto-enrich every chart with retrogrades, stations, eclipses, prenatal
@@ -696,7 +721,7 @@ export function FieldworkApp() {
                   <div className="flex items-center justify-center gap-2.5 pt-2">
                     <button
                       onClick={() => setImportOpen(true)}
-                      className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
+                      className="px-4 py-2 bg-[#3d4a63] hover:bg-[#2e394e] dark:bg-[#8ea2c4] dark:hover:bg-[#a3b5d4] text-white dark:text-[#111214] rounded-lg text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
                     >
                       <Upload className="w-4 h-4" /> Import Your Charts
                     </button>
@@ -705,7 +730,7 @@ export function FieldworkApp() {
                         await loadSampleChartsIntoCollection(activeCollectionId);
                         await refreshData(activeCollectionId);
                       }}
-                      className="px-4 py-2 bg-white hover:bg-stone-100 border border-stone-300 text-stone-800 rounded-lg text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
+                      className="px-4 py-2 bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] border border-[var(--border-strong)] text-[var(--text-primary)] rounded-lg text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
                     >
                       <Sparkles className="w-4 h-4 text-amber-600" /> Load 20 Sample Charts
                     </button>
@@ -716,14 +741,14 @@ export function FieldworkApp() {
               /* Virtualized Data Table */
               <div className="flex-1 flex flex-col overflow-hidden">
                 {/* Sort & Name Display Toolbar */}
-                <div className="px-4 py-1.5 bg-stone-50 border-b border-stone-200 flex items-center justify-between gap-3 text-xs">
+                <div className="px-4 py-1.5 bg-[var(--bg-canvas)] border-b border-[var(--border-hairline)] flex items-center justify-between gap-3 text-xs">
                   <div className="flex items-center gap-2">
-                    <ArrowUpDown className="w-3.5 h-3.5 text-stone-400" />
-                    <span className="text-stone-500">Sort:</span>
+                    <ArrowUpDown className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                    <span className="text-[var(--text-muted)]">Sort:</span>
                     <select
                       value={sortMode}
                       onChange={(e) => setSortMode(e.target.value as SortMode)}
-                      className="px-2 py-0.5 text-xs border border-stone-200 rounded bg-white text-stone-800 font-medium"
+                      className="px-2 py-0.5 text-xs border border-[var(--border-hairline)] rounded bg-[var(--bg-surface)] text-[var(--text-primary)] font-medium"
                     >
                       <option value="name">First Name (A–Z)</option>
                       <option value="lastName">Last Name (A–Z)</option>
@@ -739,8 +764,8 @@ export function FieldworkApp() {
                       }}
                       className={`px-2 py-0.5 rounded border text-xs font-medium transition cursor-pointer ${
                         reverseNames
-                          ? "bg-stone-900 border-stone-900 text-white"
-                          : "bg-white border-stone-200 text-stone-700 hover:bg-stone-100"
+                          ? "bg-[#1c1b19] border-[#1c1b19] text-[#f7f6f2] dark:bg-[#eae8e3] dark:border-[#eae8e3] dark:text-[#111214]"
+                          : "bg-[var(--bg-surface)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
                       }`}
                       title="Reverse display order to 'Last, First' and sort by last name"
                     >
@@ -749,14 +774,14 @@ export function FieldworkApp() {
                   </div>
 
                   {suspectedUntimedCount > 0 && (
-                    <span className="text-[11px] text-amber-700 hidden md:inline">
+                    <span className="text-[11px] text-[#947647] dark:text-[#c7a670] hidden md:inline">
                       <span className="font-mono font-semibold">~</span> marks potentially imprecise Moon on untimed or 12:00 / 00:00 charts
                     </span>
                   )}
                 </div>
 
                 {/* Table Header */}
-                <div className="grid grid-cols-[32px_1.5fr_95px_115px_115px_52px_1.4fr_1.1fr_100px] gap-2 px-4 py-2 bg-stone-100 border-b border-stone-200 text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+                <div className="grid grid-cols-[32px_1.5fr_95px_115px_115px_52px_1.4fr_1.1fr_100px] gap-2 px-4 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border-hairline)] text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                   <div>
                     <input
                       type="checkbox"
@@ -822,7 +847,7 @@ export function FieldworkApp() {
                             transform: `translateY(${vRow.start}px)`,
                           }}
                           onClick={() => setSelectedChartId(c.id)}
-                          className="grid grid-cols-[32px_1.5fr_95px_115px_115px_52px_1.4fr_1.1fr_100px] gap-2 px-4 items-center border-b border-stone-100 hover:bg-indigo-50/40 cursor-pointer text-xs tabular-nums"
+                          className="grid grid-cols-[32px_1.5fr_95px_115px_115px_52px_1.4fr_1.1fr_100px] gap-2 px-4 items-center border-b border-[var(--border-hairline)]/70 hover:bg-[var(--bg-hover)]/60 cursor-pointer text-xs tabular-nums"
                         >
                           <div onClick={(ev) => ev.stopPropagation()}>
                             <input
@@ -837,22 +862,22 @@ export function FieldworkApp() {
                             />
                           </div>
                           <div className="truncate">
-                            <span className="font-semibold text-stone-900">
+                            <span className="font-semibold text-[var(--text-primary)]">
                               {formatDisplayName(c.name, reverseNames)}
                             </span>
                             {c.tags.length > 0 && (
-                              <span className="ml-1.5 text-[10px] text-stone-400">
+                              <span className="ml-1.5 text-[10px] text-[var(--text-muted)]">
                                 {c.tags.slice(0, 2).map((t) => `#${t}`).join(" ")}
                               </span>
                             )}
                           </div>
-                          <div className="font-mono text-stone-600">{c.birthDate}</div>
-                          <div className="font-mono text-stone-700">
+                          <div className="font-mono text-[var(--text-secondary)]">{c.birthDate}</div>
+                          <div className="font-mono text-[var(--text-secondary)]">
                             {formatDegree(sunPos, true)}
                           </div>
                           <div
                             className={`font-mono ${
-                              uncertainTime ? "text-amber-700" : "text-stone-700"
+                              uncertainTime ? "text-[#947647] dark:text-[#c7a670]" : "text-[var(--text-secondary)]"
                             }`}
                             title={
                               uncertainTime
@@ -869,10 +894,10 @@ export function FieldworkApp() {
                             <span
                               className={`inline-block px-1.5 py-0.5 rounded font-bold text-[11px] ${
                                 e.rxCount >= 4
-                                  ? "bg-amber-200 text-amber-950"
+                                  ? "badge-rx font-bold"
                                   : e.rxCount === 0
-                                  ? "bg-stone-100 text-stone-500"
-                                  : "bg-amber-50 text-amber-800"
+                                  ? "bg-[var(--bg-subtle)] text-[var(--text-muted)]"
+                                  : "badge-rx"
                               }`}
                             >
                               {e.rxCount}
@@ -882,7 +907,7 @@ export function FieldworkApp() {
                             {e.rxPlanets.slice(0, 5).map((p) => (
                               <span
                                 key={p}
-                                className="px-1 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-900 text-[10px] whitespace-nowrap shrink-0"
+                                className="px-1 py-0.5 rounded badge-rx text-[10px] whitespace-nowrap shrink-0"
                                 title={`${p} Retrograde`}
                               >
                                 {PLANET_GLYPHS[p]}
@@ -891,7 +916,7 @@ export function FieldworkApp() {
                             {stationsInWin.slice(0, 2).map((p) => (
                               <span
                                 key={`st-${p}`}
-                                className="px-1 py-0.5 rounded bg-rose-100 text-rose-900 font-semibold text-[10px] whitespace-nowrap shrink-0"
+                                className="px-1 py-0.5 rounded badge-station font-semibold text-[10px] whitespace-nowrap shrink-0"
                                 title={`${p} ${e.planets[p].nearestStationType} (${e.planets[p].daysToStation}d)`}
                               >
                                 {PLANET_GLYPHS[p]}
@@ -902,7 +927,7 @@ export function FieldworkApp() {
                           <div className="flex items-center gap-1 overflow-hidden">
                             {e.daysToNearestEclipse !== null &&
                               Math.abs(e.daysToNearestEclipse) <= 14 && (
-                                <span className="px-1.5 py-0.5 rounded bg-violet-100 text-violet-900 font-medium text-[10px] whitespace-nowrap shrink-0">
+                                <span className="px-1.5 py-0.5 rounded badge-eclipse font-medium text-[10px] whitespace-nowrap shrink-0">
                                   Ecl {e.daysToNearestEclipse > 0 ? "+" : ""}
                                   {Math.round(e.daysToNearestEclipse)}d
                                 </span>
@@ -919,7 +944,7 @@ export function FieldworkApp() {
                                   {visible.map((p) => (
                                     <span
                                       key={`oob-${p}`}
-                                      className="px-1 py-0.5 rounded bg-teal-100 text-teal-900 text-[10px] whitespace-nowrap shrink-0"
+                                      className="px-1 py-0.5 rounded badge-oob text-[10px] whitespace-nowrap shrink-0"
                                       title={`${p} Out-of-Bounds`}
                                     >
                                       {PLANET_GLYPHS[p]}OOB
@@ -927,7 +952,7 @@ export function FieldworkApp() {
                                   ))}
                                   {extra > 0 && (
                                     <span
-                                      className="px-1 py-0.5 rounded bg-teal-50 text-teal-700 text-[10px] whitespace-nowrap shrink-0"
+                                      className="px-1 py-0.5 rounded badge-oob opacity-85 text-[10px] whitespace-nowrap shrink-0"
                                       title={`OOB: ${e.oobPlanets.join(", ")}`}
                                     >
                                       +{extra}
@@ -937,7 +962,7 @@ export function FieldworkApp() {
                               );
                             })()}
                           </div>
-                          <div className="text-right font-mono text-[11px] text-stone-500">
+                          <div className="text-right font-mono text-[11px] text-[var(--text-muted)]">
                             {e.prenatalSyzygy
                               ? `${e.prenatalSyzygy.t} ${formatDegree(
                                   applyZodiac(
