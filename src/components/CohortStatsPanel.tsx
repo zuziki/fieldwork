@@ -7,6 +7,7 @@ import {
   computeCohortStats,
   type BaselineMode,
 } from "@/lib/stats/cohortStats";
+import { isSuspectedUntimed } from "@/lib/astro/chartHelpers";
 
 interface CohortStatsPanelProps {
   filtered: ChartRecord[];
@@ -26,6 +27,11 @@ export function CohortStatsPanel({ filtered, allCharts }: CohortStatsPanelProps)
 
   const timedCount = React.useMemo(
     () => filtered.filter((c) => !c.untimed).length,
+    [filtered]
+  );
+
+  const suspectedCount = React.useMemo(
+    () => filtered.filter((c) => isSuspectedUntimed(c)).length,
     [filtered]
   );
 
@@ -56,6 +62,11 @@ export function CohortStatsPanel({ filtered, allCharts }: CohortStatsPanelProps)
           <span className="text-stone-400">|</span>
           <span className="text-stone-600 tabular-nums">
             Timed: <strong className="text-stone-800">{timedCount}</strong>
+            {suspectedCount > 0 && (
+              <span className="ml-1 text-amber-700">
+                ({suspectedCount} at 12:00/00:00)
+              </span>
+            )}
           </span>
           <span className="text-stone-600 tabular-nums">
             Avg Rx: <strong className="text-amber-700">{avgRx}</strong>

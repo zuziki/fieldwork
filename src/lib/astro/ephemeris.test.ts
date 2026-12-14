@@ -164,3 +164,38 @@ test("parseSfcht parses Solar Fire / Astro Gold binary .SFcht with sign flip, su
   assert.equal(c2.roddenRating, "A");
 });
 
+test("chartHelpers handles surname reversal, particles, suspected untimed, nodal contacts, and 24h Moon span", async () => {
+  const {
+    formatDisplayName,
+    getLastNameSortKey,
+    isSuspectedUntimed,
+    getNodalContact,
+    getMoon24hSpan,
+  } = await import("./chartHelpers");
+
+  assert.equal(formatDisplayName("Albert Einstein", true), "Einstein, Albert");
+  assert.equal(formatDisplayName("Vincent van Gogh", true), "van Gogh, Vincent");
+  assert.equal(formatDisplayName("Ursula K. Le Guin", true), "Le Guin, Ursula K.");
+  assert.equal(formatDisplayName("Einstein, Albert", true), "Einstein, Albert");
+  assert.equal(formatDisplayName("Björk", true), "Björk");
+  assert.ok(getLastNameSortKey("Carl Jung") > getLastNameSortKey("Albert Einstein"));
+
+  assert.equal(isSuspectedUntimed({ untimed: false, birthTime: "12:00" }), true);
+  assert.equal(isSuspectedUntimed({ untimed: false, birthTime: "00:00" }), true);
+  assert.equal(
+    isSuspectedUntimed({ untimed: false, birthTime: "12:00", timeVerified: true }),
+    false
+  );
+  assert.equal(isSuspectedUntimed({ untimed: false, birthTime: "09:15" }), false);
+
+  assert.equal(getNodalContact(100, 102), "NN");
+  assert.equal(getNodalContact(280, 101), "SN");
+  assert.equal(getNodalContact(190, 101), "bending");
+  assert.equal(getNodalContact(150, 100), null);
+
+  const span = getMoon24hSpan("1985-05-15");
+  assert.ok(span !== null);
+  assert.ok(span.startLon >= 0 && span.startLon < 360);
+});
+
+

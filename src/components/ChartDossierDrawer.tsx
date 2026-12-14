@@ -1,8 +1,8 @@
 "use client";
 
 import React from "react";
-import { X, Plus, Trash2, Clock, MapPin, ShieldCheck, AlertCircle } from "lucide-react";
-import type { ChartRecord, ZodiacMode } from "@/types/fieldwork";
+import { X, Plus, Trash2, Clock, MapPin, ShieldCheck, AlertCircle, AlertTriangle, CheckCircle2 } from "lucide-react";
+import type { ChartRecord, Element, Modality, ZodiacMode } from "@/types/fieldwork";
 import {
   ALL_PLANETS,
   PLANET_GLYPHS,
@@ -10,6 +10,12 @@ import {
   applyZodiac,
   formatDegree,
 } from "@/lib/astro/constants";
+import {
+  getMoon24hSpan,
+  getNodalContact,
+  isSuspectedUntimed,
+  isTimeUncertain,
+} from "@/lib/astro/chartHelpers";
 import { formatUtcOffset } from "@/lib/geo/cities";
 
 interface ChartDossierDrawerProps {
@@ -17,14 +23,19 @@ interface ChartDossierDrawerProps {
   zodiacMode: ZodiacMode;
   onClose: () => void;
   onUpdateChart: (id: string, patch: Partial<Pick<ChartRecord, "tags" | "notes">>) => void;
+  onSetTimeStatus: (id: string, status: "untimed" | "verified") => void;
   onDeleteChart: (id: string) => void;
 }
+
+const ELEMENTS_ORDER: Element[] = ["Fire", "Earth", "Air", "Water"];
+const MODALITIES_ORDER: Modality[] = ["Cardinal", "Fixed", "Mutable"];
 
 export function ChartDossierDrawer({
   chart,
   zodiacMode,
   onClose,
   onUpdateChart,
+  onSetTimeStatus,
   onDeleteChart,
 }: ChartDossierDrawerProps) {
   const [tagInput, setTagInput] = React.useState("");
@@ -43,10 +54,17 @@ export function ChartDossierDrawer({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [chart, onClose]);
 
+  const moonSpan = React.useMemo(() => {
+    if (!chart || !isTimeUncertain(chart)) return null;
+    return getMoon24hSpan(chart.birthDate);
+  }, [chart]);
+
   if (!chart) return null;
 
   const e = chart.enrichment;
   const ayan = e.lahiriAyanamsha;
+  const suspectedUntimed = isSuspectedUntimed(chart);
+  const timeUncertain = isTimeUncertain(chart);
 
   const nearbyStations = RETROGRADE_PLANETS.map((p) => ({
     planet: p,
@@ -60,6 +78,20 @@ export function ChartDossierDrawer({
       (a, b) =>
         Math.abs(a.snap.daysToStation!) - Math.abs(b.snap.daysToStation!)
     );
+
+  // Nodal & degree highlights
+  const anareticPlanets = ALL_PLANETS.filter((id) => e.planets[id].anaretic);
+  const nnPlanets = ALL_PLANETS.filter(
+    (id) =>
+      e.planets[id].conjunctNorthNode ??
+      getNodalContact(e.planets[id].lon, e.northNodeLon) === "NN"
+  );
+  const snPlanets = ALL_PLANETS.filter(
+    (id) =>
+      e.planets[id].conjunctSouthNode ??
+      getNodalContact(e.planets[id].lon, e.northNodeLon) === "SN"
+  );
+  const bendingPlanets = ALL_PLANETS.filter((id) => e.planets[id].atBending);
 
   const addTag = () => {
     const clean = tagInput.trim().toLowerCase();
@@ -88,7 +120,12 @@ export function ChartDossierDrawer({
                   Untimed (12:00 UT)
                 </span>
               )}
-              {e.sect && (
+              {suspectedUntimed && (
+                <span className="px-1.5 py-0.5 text-[11px] font-medium rounded bg-amber-100 text-amber-900">
+                  Possible Untimed ({chart.birthTime})
+                </span>
+              )}
+              {e.sect && !chart.untimed && (
                 <span className="px-1.5 py-0.5 text-[11px] font-medium rounded bg-indigo-50 text-indigo-700 capitalize">
                   {e.sect} Chart
                 </span>
@@ -139,6 +176,52 @@ export function ChartDossierDrawer({
             <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>Import diagnostic: {chart.importWarning}</span>
+            </div>
+          )}
+
+          {/* Untimed / Suspected Untimed Moon Precision Banner */}
+          {timeUncertain && (
+            <div className="p-3 rounded-lg bg-amber-50/90 border border-amber-200 text-amber-950 text-xs space-y-2">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <div className="font-semibold">
+                    {chart.untimed
+                      ? "Unknown birth time — Moon position, Lunar Phase, Houses, and Sect are imprecise"
+                      : `Birth time is ${chart.birthTime} — possible Astro Gold placeholder for unknown time`}
+                  </div>
+                  {moonSpan && (
+                    <div className="text-amber-900 tabular-nums">
+                      24h Moon range (00:00–24:00 UT):{" "}
+                      <strong className="font-mono">
+                        {formatDegree(applyZodiac(moonSpan.startLon, zodiacMode, ayan))} →{" "}
+                        {formatDegree(applyZodiac(moonSpan.endLon, zodiacMode, ayan))}
+                      </strong>
+                      {moonSpan.changesSign && (
+                        <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-200/80 text-amber-950 font-semibold text-[10px]">
+                          Changes sign on this date
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+              {suspectedUntimed && (
+                <div className="flex items-center gap-2 pl-6">
+                  <button
+                    onClick={() => onSetTimeStatus(chart.id, "untimed")}
+                    className="px-2.5 py-1 rounded bg-amber-700 hover:bg-amber-800 text-white font-medium text-[11px] cursor-pointer"
+                  >
+                    Mark as Untimed
+                  </button>
+                  <button
+                    onClick={() => onSetTimeStatus(chart.id, "verified")}
+                    className="px-2.5 py-1 rounded bg-white hover:bg-amber-100 border border-amber-300 text-amber-900 font-medium text-[11px] flex items-center gap-1 cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-3 h-3" /> Confirm exact {chart.birthTime} time
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
@@ -213,6 +296,8 @@ export function ChartDossierDrawer({
                   {ALL_PLANETS.map((id) => {
                     const p = e.planets[id];
                     const pos = applyZodiac(p.lon, zodiacMode, ayan);
+                    const nodal = getNodalContact(p.lon, e.northNodeLon);
+                    const isImpreciseMoon = id === "Moon" && timeUncertain;
                     return (
                       <tr key={id} className="hover:bg-stone-50">
                         <td className="py-1.5 px-2.5 font-medium text-stone-900">
@@ -224,10 +309,45 @@ export function ChartDossierDrawer({
                           )}
                         </td>
                         <td className="py-1.5 px-2.5 font-mono text-stone-800">
-                          {formatDegree(pos)}
+                          <span className={isImpreciseMoon ? "text-amber-700" : ""}>
+                            {isImpreciseMoon ? "~" : ""}
+                            {formatDegree(pos)}
+                          </span>
+                          {p.anaretic && (
+                            <span
+                              className="ml-1 px-1 py-0.5 rounded bg-stone-200 text-stone-700 font-sans font-semibold text-[9px]"
+                              title="Anaretic degree (29°)"
+                            >
+                              29°
+                            </span>
+                          )}
+                          {nodal === "NN" && (
+                            <span
+                              className="ml-1 px-1 py-0.5 rounded bg-indigo-100 text-indigo-800 font-sans font-semibold text-[9px]"
+                              title="Conjunct North Node (within 3°)"
+                            >
+                              ☌☊
+                            </span>
+                          )}
+                          {nodal === "SN" && (
+                            <span
+                              className="ml-1 px-1 py-0.5 rounded bg-indigo-100 text-indigo-800 font-sans font-semibold text-[9px]"
+                              title="Conjunct South Node (within 3°)"
+                            >
+                              ☌☋
+                            </span>
+                          )}
+                          {nodal === "bending" && (
+                            <span
+                              className="ml-1 px-1 py-0.5 rounded bg-fuchsia-100 text-fuchsia-800 font-sans font-semibold text-[9px]"
+                              title="At the Bendings (Square Lunar Nodes within 3°)"
+                            >
+                              □☊
+                            </span>
+                          )}
                           {p.timeSensitiveSign && (
                             <span
-                              className="ml-1 text-[10px] text-amber-600"
+                              className="ml-1 text-[10px] text-amber-600 font-sans"
                               title="Sign changes during birth date"
                             >
                               *
@@ -287,9 +407,93 @@ export function ChartDossierDrawer({
                       </tr>
                     );
                   })}
+                  <tr className="bg-stone-50/70 text-stone-600">
+                    <td className="py-1.5 px-2.5 font-medium">☊ North Node</td>
+                    <td className="py-1.5 px-2.5 font-mono">
+                      {formatDegree(applyZodiac(e.northNodeLon, zodiacMode, ayan))}
+                    </td>
+                    <td className="py-1.5 px-2.5 text-stone-400" colSpan={3}>
+                      Mean Node · ☋ {formatDegree(applyZodiac(e.southNodeLon, zodiacMode, ayan))}
+                    </td>
+                  </tr>
                 </tbody>
               </table>
             </div>
+          </div>
+
+          {/* Element & Modality Balance + Structural Highlights */}
+          <div className="p-3.5 rounded-lg border border-stone-200 bg-stone-50/80 space-y-2.5 text-xs">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-400 mr-1">
+                  Elements
+                </span>
+                {ELEMENTS_ORDER.map((el) => {
+                  const count = e.elements[el];
+                  const isVoid = count === 0;
+                  const isSingleton = count === 1;
+                  return (
+                    <span
+                      key={el}
+                      className={`px-2 py-0.5 rounded font-medium tabular-nums ${
+                        isVoid
+                          ? "bg-rose-100 text-rose-900 border border-rose-200 font-semibold"
+                          : isSingleton
+                          ? "bg-indigo-100 text-indigo-900 border border-indigo-200"
+                          : "bg-white text-stone-700 border border-stone-200"
+                      }`}
+                    >
+                      {el} {count}
+                      {isVoid ? " · Void" : isSingleton ? " · Singleton" : ""}
+                    </span>
+                  );
+                })}
+              </div>
+              <div className="flex items-center gap-1.5 text-[11px] text-stone-500 tabular-nums">
+                {MODALITIES_ORDER.map((mod) => (
+                  <span key={mod}>
+                    {mod.slice(0, 3)} <strong className="text-stone-700">{e.modalities[mod]}</strong>
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {(e.stelliumSigns.length > 0 ||
+              anareticPlanets.length > 0 ||
+              nnPlanets.length > 0 ||
+              snPlanets.length > 0 ||
+              bendingPlanets.length > 0) && (
+              <div className="flex flex-wrap gap-1.5 pt-1 border-t border-stone-200/70">
+                {e.stelliumSigns.map((sign) => (
+                  <span
+                    key={`st-${sign}`}
+                    className="px-2 py-0.5 rounded bg-amber-100/80 text-amber-950 font-medium"
+                  >
+                    Stellium in {sign}
+                  </span>
+                ))}
+                {anareticPlanets.length > 0 && (
+                  <span className="px-2 py-0.5 rounded bg-stone-200/80 text-stone-800 font-medium">
+                    29° Anaretic: {anareticPlanets.map((p) => PLANET_GLYPHS[p]).join(" ")}
+                  </span>
+                )}
+                {nnPlanets.length > 0 && (
+                  <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-900 font-medium">
+                    ☌ ☊ North Node: {nnPlanets.map((p) => `${PLANET_GLYPHS[p]} ${p}`).join(", ")}
+                  </span>
+                )}
+                {snPlanets.length > 0 && (
+                  <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-900 font-medium">
+                    ☌ ☋ South Node: {snPlanets.map((p) => `${PLANET_GLYPHS[p]} ${p}`).join(", ")}
+                  </span>
+                )}
+                {bendingPlanets.length > 0 && (
+                  <span className="px-2 py-0.5 rounded bg-fuchsia-100 text-fuchsia-900 font-medium">
+                    □ Bendings: {bendingPlanets.map((p) => `${PLANET_GLYPHS[p]} ${p}`).join(", ")}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Station Timeline (±14d) */}

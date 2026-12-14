@@ -24,6 +24,7 @@ interface FilterSidebarProps {
   onSaveView: (name: string) => void;
   onDeleteView: (id: string) => void;
   activeFilterCount: number;
+  suspectedUntimedCount: number;
 }
 
 const LUNAR_PHASES: LunarPhaseName[] = [
@@ -49,6 +50,7 @@ export function FilterSidebar({
   onSaveView,
   onDeleteView,
   activeFilterCount,
+  suspectedUntimedCount,
 }: FilterSidebarProps) {
   const [newViewName, setNewViewName] = React.useState("");
 
@@ -369,6 +371,25 @@ export function FilterSidebar({
             />
             Exclude untimed charts
           </label>
+          <label
+            className="flex items-center gap-2 text-xs text-stone-700 cursor-pointer pl-4"
+            title="Astro Gold defaults unknown birth times to 12:00 or 00:00. Charts you manually confirm in the Dossier are kept."
+          >
+            <input
+              type="checkbox"
+              checked={filters.excludeNoonMidnight}
+              onChange={(e) => set("excludeNoonMidnight", e.target.checked)}
+              className="rounded accent-amber-600"
+            />
+            <span>
+              Also exclude 12:00 / 00:00
+              {suspectedUntimedCount > 0 && (
+                <span className="ml-1 text-[11px] text-amber-700 font-medium">
+                  ({suspectedUntimedCount})
+                </span>
+              )}
+            </span>
+          </label>
         </div>
 
         {/* Lunar Phase */}
@@ -401,7 +422,7 @@ export function FilterSidebar({
         {/* Structural Flags */}
         <div>
           <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500 block mb-1.5">
-            Structural Signatures
+            Structural &amp; Nodal Signatures
           </span>
           <div className="space-y-1.5 text-xs text-stone-700">
             <label className="flex items-center gap-2 cursor-pointer">
@@ -430,6 +451,24 @@ export function FilterSidebar({
                 className="rounded accent-indigo-600"
               />
               Anaretic Planet (29°)
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={filters.hasConjunctNorthNode}
+                onChange={(e) => set("hasConjunctNorthNode", e.target.checked)}
+                className="rounded accent-indigo-600"
+              />
+              Conjunct North Node (☌ ☊)
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={filters.hasConjunctSouthNode}
+                onChange={(e) => set("hasConjunctSouthNode", e.target.checked)}
+                className="rounded accent-indigo-600"
+              />
+              Conjunct South Node (☌ ☋)
             </label>
             <label className="flex items-center gap-2 cursor-pointer">
               <input

@@ -357,6 +357,8 @@ export function enrichChart(input: EnrichChartInput): ChartEnrichment {
     const ingress = inSignDeg < 1;
     const distToNN = angularDistance(cur.lon, northNodeLon);
     const atBending = Math.abs(90 - distToNN) <= 3;
+    const conjunctNorthNode = distToNN <= 3;
+    const conjunctSouthNode = Math.abs(180 - distToNN) <= 3;
 
     const wholeSignHouse = angles ? getWholeSignHouse(cur.lon, angles.asc) : null;
     const placidusHouse = angles
@@ -386,6 +388,8 @@ export function enrichChart(input: EnrichChartInput): ChartEnrichment {
       anaretic,
       ingress,
       atBending,
+      conjunctNorthNode,
+      conjunctSouthNode,
     };
 
     // Untimed 24-hour boundary check (00:00 UT to 24:00 UT on birthDate)

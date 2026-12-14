@@ -13,6 +13,7 @@ import {
   HardDriveDownload,
   HardDriveUpload,
   EyeOff,
+  ArrowUpDown,
 } from "lucide-react";
 import {
   DEFAULT_FILTER_STATE,
@@ -20,6 +21,7 @@ import {
   type CollectionRecord,
   type FilterState,
   type SavedView,
+  type SortMode,
   type ZodiacMode,
 } from "@/types/fieldwork";
 import {
@@ -39,6 +41,12 @@ import {
   applyZodiac,
   formatDegree,
 } from "@/lib/astro/constants";
+import {
+  formatDisplayName,
+  getLastNameSortKey,
+  isSuspectedUntimed,
+  isTimeUncertain,
+} from "@/lib/astro/chartHelpers";
 import { enrichChart } from "@/lib/astro/ephemeris";
 import type { ParsedChartDraft } from "@/lib/importers/types";
 import { FilterSidebar } from "./FilterSidebar";
@@ -55,6 +63,8 @@ export function FieldworkApp() {
   const [charts, setCharts] = React.useState<ChartRecord[]>([]);
   const [savedViews, setSavedViews] = React.useState<SavedView[]>([]);
   const [filters, setFilters] = React.useState<FilterState>(DEFAULT_FILTER_STATE);
+  const [sortMode, setSortMode] = React.useState<SortMode>("name");
+  const [reverseNames, setReverseNames] = React.useState(false);
 
   const [selectedChartId, setSelectedChartId] = React.useState<string | null>(null);
   const [selectedRowIds, setSelectedRowIds] = React.useState<Set<string>>(new Set());
@@ -81,17 +91,47 @@ export function FieldworkApp() {
     ]);
     colCharts.sort((a, b) => a.name.localeCompare(b.name));
     setCharts(colCharts);
-    setSavedViews(colViews);
+    setSavedViews(
+      colViews.map((v) => ({
+        ...v,
+        filters: { ...DEFAULT_FILTER_STATE, ...v.filters },
+      }))
+    );
   }, []);
 
   React.useEffect(() => {
     refreshData();
   }, [refreshData]);
 
-  const filteredCharts = React.useMemo(
-    () => filterCharts(charts, filters, zodiacMode),
-    [charts, filters, zodiacMode]
+  const suspectedUntimedCount = React.useMemo(
+    () => charts.filter((c) => isSuspectedUntimed(c)).length,
+    [charts]
   );
+
+  const filteredCharts = React.useMemo(() => {
+    const matched = filterCharts(charts, filters, zodiacMode);
+    const sorted = [...matched];
+    if (sortMode === "lastName") {
+      sorted.sort((a, b) =>
+        getLastNameSortKey(a.name).localeCompare(getLastNameSortKey(b.name), undefined, {
+          sensitivity: "base",
+        })
+      );
+    } else if (sortMode === "birthDate") {
+      sorted.sort((a, b) => a.birthDate.localeCompare(b.birthDate));
+    } else if (sortMode === "rxCount") {
+      sorted.sort(
+        (a, b) =>
+          b.enrichment.rxCount - a.enrichment.rxCount ||
+          a.name.localeCompare(b.name)
+      );
+    } else {
+      sorted.sort((a, b) =>
+        a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
+      );
+    }
+    return sorted;
+  }, [charts, filters, zodiacMode, sortMode]);
 
   const activeFilterCount = React.useMemo(
     () => countActiveFilters(filters),
@@ -210,6 +250,45 @@ export function FieldworkApp() {
     setCharts((prev) =>
       prev.map((c) => (c.id === id ? { ...c, ...patch } : c))
     );
+  };
+
+  const handleSetTimeStatus = async (
+    id: string,
+    status: "untimed" | "verified"
+  ) => {
+    const target = charts.find((c) => c.id === id);
+    if (!target) return;
+    const now = Date.now();
+    if (status === "untimed") {
+      const enrichment = enrichChart({
+        birthDate: target.birthDate,
+        birthTime: null,
+        untimed: true,
+        utcOffsetMinutes: target.utcOffsetMinutes,
+        lat: target.lat,
+        lon: target.lon,
+      });
+      const patch: Partial<ChartRecord> = {
+        untimed: true,
+        birthTime: null,
+        timeVerified: false,
+        enrichment,
+        updatedAt: now,
+      };
+      await db.charts.update(id, patch);
+      setCharts((prev) =>
+        prev.map((c) => (c.id === id ? { ...c, ...patch } : c))
+      );
+    } else {
+      const patch: Partial<ChartRecord> = {
+        timeVerified: true,
+        updatedAt: now,
+      };
+      await db.charts.update(id, patch);
+      setCharts((prev) =>
+        prev.map((c) => (c.id === id ? { ...c, ...patch } : c))
+      );
+    }
   };
 
   const handleDeleteChart = async (id: string) => {
@@ -447,6 +526,7 @@ export function FieldworkApp() {
             onSaveView={handleSaveView}
             onDeleteView={handleDeleteView}
             activeFilterCount={activeFilterCount}
+            suspectedUntimedCount={suspectedUntimedCount}
           />
 
           <main className="flex-1 flex flex-col overflow-hidden">
@@ -521,6 +601,46 @@ export function FieldworkApp() {
             ) : (
               /* Virtualized Data Table */
               <div className="flex-1 flex flex-col overflow-hidden">
+                {/* Sort & Name Display Toolbar */}
+                <div className="px-4 py-1.5 bg-stone-50 border-b border-stone-200 flex items-center justify-between gap-3 text-xs">
+                  <div className="flex items-center gap-2">
+                    <ArrowUpDown className="w-3.5 h-3.5 text-stone-400" />
+                    <span className="text-stone-500">Sort:</span>
+                    <select
+                      value={sortMode}
+                      onChange={(e) => setSortMode(e.target.value as SortMode)}
+                      className="px-2 py-0.5 text-xs border border-stone-200 rounded bg-white text-stone-800 font-medium"
+                    >
+                      <option value="name">First Name (A–Z)</option>
+                      <option value="lastName">Last Name (A–Z)</option>
+                      <option value="birthDate">Birth Date</option>
+                      <option value="rxCount">Rx Count (High→Low)</option>
+                    </select>
+
+                    <button
+                      onClick={() => {
+                        const next = !reverseNames;
+                        setReverseNames(next);
+                        setSortMode(next ? "lastName" : "name");
+                      }}
+                      className={`px-2 py-0.5 rounded border text-xs font-medium transition cursor-pointer ${
+                        reverseNames
+                          ? "bg-stone-900 border-stone-900 text-white"
+                          : "bg-white border-stone-200 text-stone-700 hover:bg-stone-100"
+                      }`}
+                      title="Reverse display order to 'Last, First' and sort by last name"
+                    >
+                      Last, First
+                    </button>
+                  </div>
+
+                  {suspectedUntimedCount > 0 && (
+                    <span className="text-[11px] text-amber-700 hidden md:inline">
+                      <span className="font-mono font-semibold">~</span> marks potentially imprecise Moon on untimed or 12:00 / 00:00 charts
+                    </span>
+                  )}
+                </div>
+
                 {/* Table Header */}
                 <div className="grid grid-cols-[32px_1.5fr_95px_115px_115px_52px_1.4fr_1.1fr_100px] gap-2 px-4 py-2 bg-stone-100 border-b border-stone-200 text-[11px] font-semibold uppercase tracking-wider text-stone-500">
                   <div>
@@ -574,6 +694,7 @@ export function FieldworkApp() {
                         const d = e.planets[p].daysToStation;
                         return d !== null && Math.abs(d) <= filters.stationWindowDays;
                       });
+                      const uncertainTime = isTimeUncertain(c);
 
                       return (
                         <div
@@ -603,7 +724,7 @@ export function FieldworkApp() {
                           </div>
                           <div className="truncate">
                             <span className="font-semibold text-stone-900">
-                              {c.name}
+                              {formatDisplayName(c.name, reverseNames)}
                             </span>
                             {c.tags.length > 0 && (
                               <span className="ml-1.5 text-[10px] text-stone-400">
@@ -615,7 +736,19 @@ export function FieldworkApp() {
                           <div className="font-mono text-stone-700">
                             {formatDegree(sunPos, true)}
                           </div>
-                          <div className="font-mono text-stone-700">
+                          <div
+                            className={`font-mono ${
+                              uncertainTime ? "text-amber-700" : "text-stone-700"
+                            }`}
+                            title={
+                              uncertainTime
+                                ? c.untimed
+                                  ? "Untimed chart — Moon may be ±7° off or in an adjacent sign"
+                                  : `Birth time is ${c.birthTime} (possible Astro Gold default) — Moon may be imprecise`
+                                : undefined
+                            }
+                          >
+                            {uncertainTime ? "~" : ""}
                             {formatDegree(moonPos, true)}
                           </div>
                           <div className="text-center">
@@ -718,6 +851,7 @@ export function FieldworkApp() {
         zodiacMode={zodiacMode}
         onClose={() => setSelectedChartId(null)}
         onUpdateChart={handleUpdateChart}
+        onSetTimeStatus={handleSetTimeStatus}
         onDeleteChart={handleDeleteChart}
       />
 

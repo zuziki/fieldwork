@@ -139,10 +139,12 @@ export interface PlanetSnapshot {
   timeSensitiveSign?: boolean;
   timeSensitiveRx?: boolean;
   timeSensitiveOob?: boolean;
-  /** Notable degree flags */
+  /** Notable degree & nodal flags */
   anaretic: boolean; // 29 deg
   ingress: boolean; // 0 deg
   atBending: boolean; // square Lunar Nodes within 3 deg
+  conjunctNorthNode?: boolean; // conjunct North Node within 3 deg
+  conjunctSouthNode?: boolean; // conjunct South Node within 3 deg
 }
 
 export interface NatalAngles {
@@ -221,6 +223,8 @@ export interface ChartRecord {
   /** HH:MM (24h) or null if untimed */
   birthTime: string | null;
   untimed: boolean;
+  /** True if user explicitly confirmed a 12:00 / 00:00 time is genuinely exact */
+  timeVerified?: boolean;
   /** UTC offset in minutes (e.g., -300 for UTC-5) */
   utcOffsetMinutes: number;
   timezone?: string;
@@ -256,6 +260,8 @@ export interface SavedView {
   createdAt: number;
 }
 
+export type SortMode = "name" | "lastName" | "birthDate" | "rxCount";
+
 export interface FilterState {
   search: string;
   rxPlanets: RetrogradePlanetId[];
@@ -277,6 +283,7 @@ export interface FilterState {
   solarPhase: "any" | SolarPhase;
   roddenHighConfidence: boolean; // AA or A only
   excludeUntimed: boolean;
+  excludeNoonMidnight: boolean; // exclude unverified 12:00 / 00:00 (Astro Gold default)
   tags: string[];
   tagsMode: "any" | "all";
   excludeTags: string[];
@@ -286,6 +293,8 @@ export interface FilterState {
   hasElementVoid: boolean;
   hasAnaretic: boolean;
   hasBending: boolean;
+  hasConjunctNorthNode: boolean;
+  hasConjunctSouthNode: boolean;
 }
 
 export const DEFAULT_FILTER_STATE: FilterState = {
@@ -309,6 +318,7 @@ export const DEFAULT_FILTER_STATE: FilterState = {
   solarPhase: "any",
   roddenHighConfidence: false,
   excludeUntimed: false,
+  excludeNoonMidnight: false,
   tags: [],
   tagsMode: "any",
   excludeTags: [],
@@ -318,4 +328,6 @@ export const DEFAULT_FILTER_STATE: FilterState = {
   hasElementVoid: false,
   hasAnaretic: false,
   hasBending: false,
+  hasConjunctNorthNode: false,
+  hasConjunctSouthNode: false,
 };
