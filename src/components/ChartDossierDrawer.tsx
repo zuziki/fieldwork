@@ -34,6 +34,15 @@ export function ChartDossierDrawer({
     setNotes(chart?.notes ?? "");
   }, [chart?.id, chart?.notes]);
 
+  React.useEffect(() => {
+    if (!chart) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [chart, onClose]);
+
   if (!chart) return null;
 
   const e = chart.enrichment;

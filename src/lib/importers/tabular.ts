@@ -1,5 +1,4 @@
 import Papa from "papaparse";
-import * as XLSX from "xlsx";
 import {
   normalizeRoddenRating,
   parseCoord,
@@ -80,7 +79,8 @@ export function parseCsvText(text: string): TabularPreview {
   };
 }
 
-export function parseExcelBuffer(buffer: ArrayBuffer): TabularPreview {
+export async function parseExcelBuffer(buffer: ArrayBuffer): Promise<TabularPreview> {
+  const XLSX = await import("xlsx");
   const wb = XLSX.read(buffer, { type: "array" });
   const sheetName = wb.SheetNames[0];
   const sheet = wb.Sheets[sheetName];

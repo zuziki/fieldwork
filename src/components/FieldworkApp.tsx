@@ -635,7 +635,7 @@ export function FieldworkApp() {
                             {e.rxPlanets.slice(0, 5).map((p) => (
                               <span
                                 key={p}
-                                className="px-1 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-900 text-[10px]"
+                                className="px-1 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-900 text-[10px] whitespace-nowrap shrink-0"
                                 title={`${p} Retrograde`}
                               >
                                 {PLANET_GLYPHS[p]}
@@ -644,7 +644,7 @@ export function FieldworkApp() {
                             {stationsInWin.slice(0, 2).map((p) => (
                               <span
                                 key={`st-${p}`}
-                                className="px-1 py-0.5 rounded bg-rose-100 text-rose-900 font-semibold text-[10px]"
+                                className="px-1 py-0.5 rounded bg-rose-100 text-rose-900 font-semibold text-[10px] whitespace-nowrap shrink-0"
                                 title={`${p} ${e.planets[p].nearestStationType} (${e.planets[p].daysToStation}d)`}
                               >
                                 {PLANET_GLYPHS[p]}
@@ -655,20 +655,40 @@ export function FieldworkApp() {
                           <div className="flex items-center gap-1 overflow-hidden">
                             {e.daysToNearestEclipse !== null &&
                               Math.abs(e.daysToNearestEclipse) <= 14 && (
-                                <span className="px-1.5 py-0.5 rounded bg-violet-100 text-violet-900 font-medium text-[10px]">
+                                <span className="px-1.5 py-0.5 rounded bg-violet-100 text-violet-900 font-medium text-[10px] whitespace-nowrap shrink-0">
                                   Ecl {e.daysToNearestEclipse > 0 ? "+" : ""}
                                   {Math.round(e.daysToNearestEclipse)}d
                                 </span>
                               )}
-                            {e.oobPlanets.slice(0, 2).map((p) => (
-                              <span
-                                key={`oob-${p}`}
-                                className="px-1 py-0.5 rounded bg-teal-100 text-teal-900 text-[10px]"
-                                title={`${p} Out-of-Bounds`}
-                              >
-                                {PLANET_GLYPHS[p]}OOB
-                              </span>
-                            ))}
+                            {(() => {
+                              const hasEcl =
+                                e.daysToNearestEclipse !== null &&
+                                Math.abs(e.daysToNearestEclipse) <= 14;
+                              const maxOob = hasEcl ? 1 : 2;
+                              const visible = e.oobPlanets.slice(0, maxOob);
+                              const extra = e.oobPlanets.length - visible.length;
+                              return (
+                                <>
+                                  {visible.map((p) => (
+                                    <span
+                                      key={`oob-${p}`}
+                                      className="px-1 py-0.5 rounded bg-teal-100 text-teal-900 text-[10px] whitespace-nowrap shrink-0"
+                                      title={`${p} Out-of-Bounds`}
+                                    >
+                                      {PLANET_GLYPHS[p]}OOB
+                                    </span>
+                                  ))}
+                                  {extra > 0 && (
+                                    <span
+                                      className="px-1 py-0.5 rounded bg-teal-50 text-teal-700 text-[10px] whitespace-nowrap shrink-0"
+                                      title={`OOB: ${e.oobPlanets.join(", ")}`}
+                                    >
+                                      +{extra}
+                                    </span>
+                                  )}
+                                </>
+                              );
+                            })()}
                           </div>
                           <div className="text-right font-mono text-[11px] text-stone-500">
                             {e.prenatalSyzygy

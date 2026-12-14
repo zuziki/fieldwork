@@ -45,6 +45,17 @@ export function ImportModal({
   const [sRodden, setSRodden] = React.useState<RoddenRating>("AA");
   const [sTags, setSTags] = React.useState("");
 
+  React.useEffect(() => {
+    if (!open) return;
+    setTab("file");
+    setError(null);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const handleFile = async (file: File) => {
@@ -67,7 +78,7 @@ export function ImportModal({
         onClose();
       } else if (ext === "xlsx" || ext === "xls") {
         const buf = await file.arrayBuffer();
-        const preview = parseExcelBuffer(buf);
+        const preview = await parseExcelBuffer(buf);
         setTabularPreview(preview);
         setMapping(preview.suggestedMapping);
       } else {
