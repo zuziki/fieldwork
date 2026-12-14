@@ -12,10 +12,9 @@ import type {
 } from "@/types/fieldwork";
 import { DEFAULT_FILTER_STATE } from "@/types/fieldwork";
 import {
-  ALL_PLANETS,
-  PLANET_GLYPHS,
   RETROGRADE_PLANETS,
 } from "@/lib/astro/constants";
+import { PlanetGlyph } from "./PlanetGlyph";
 
 interface FilterSidebarProps {
   filters: FilterState;
@@ -89,7 +88,7 @@ export function FilterSidebar({
               value={filters.search}
               onChange={(e) => set("search", e.target.value)}
               placeholder="Search name, notes, tags, city..."
-              className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-400"
+              className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/30 focus:border-[var(--accent)]"
             />
           </div>
         </div>
@@ -162,13 +161,14 @@ export function FilterSidebar({
                 <button
                   key={p}
                   onClick={() => set("rxPlanets", toggleItem(filters.rxPlanets, p))}
-                  className={`px-2 py-1 rounded text-xs font-medium border transition cursor-pointer ${
+                  className={`px-2 py-1 rounded text-xs font-medium border transition cursor-pointer inline-flex items-center gap-1 ${
                     active
                       ? "badge-rx font-semibold"
                       : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
                   }`}
                 >
-                  {PLANET_GLYPHS[p]} {p.slice(0, 3)}
+                  <PlanetGlyph planet={p} className="w-3.5 h-3.5" />
+                  <span>{p.slice(0, 3)}</span>
                 </button>
               );
             })}
@@ -251,13 +251,14 @@ export function FilterSidebar({
                   onClick={() =>
                     set("stationaryPlanets", toggleItem(filters.stationaryPlanets, p))
                   }
-                  className={`px-2 py-1 rounded text-xs font-medium border transition cursor-pointer ${
+                  className={`px-2 py-1 rounded text-xs font-medium border transition cursor-pointer inline-flex items-center gap-1 ${
                     active
                       ? "badge-station font-semibold"
                       : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
                   }`}
                 >
-                  {PLANET_GLYPHS[p]} {p.slice(0, 3)}
+                  <PlanetGlyph planet={p} className="w-3.5 h-3.5" />
+                  <span>{p.slice(0, 3)}</span>
                 </button>
               );
             })}
@@ -276,7 +277,7 @@ export function FilterSidebar({
                 onClick={() => set("eclipseWindowDays", days)}
                 className={`px-2 py-1 rounded text-xs border cursor-pointer ${
                   filters.eclipseWindowDays === days
-                    ? "badge-eclipse font-semibold font-medium"
+                    ? "badge-eclipse font-semibold"
                     : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
                 }`}
               >
@@ -301,7 +302,7 @@ export function FilterSidebar({
                 onClick={() => set("prenatalSyzygyType", t)}
                 className={`px-2 py-0.5 rounded border cursor-pointer ${
                   filters.prenatalSyzygyType === t
-                    ? "badge-nodal font-semibold font-medium"
+                    ? "badge-nodal font-semibold"
                     : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)]"
                 }`}
               >
@@ -324,13 +325,14 @@ export function FilterSidebar({
                   <button
                     key={p}
                     onClick={() => set("oobPlanets", toggleItem(filters.oobPlanets, p))}
-                    className={`px-2 py-1 rounded text-xs font-medium border cursor-pointer ${
+                    className={`px-2 py-1 rounded text-xs font-medium border cursor-pointer inline-flex items-center gap-1 ${
                       active
                         ? "badge-oob font-semibold"
                         : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
                     }`}
                   >
-                    {PLANET_GLYPHS[p]} {p.slice(0, 3)}
+                    <PlanetGlyph planet={p} className="w-3.5 h-3.5" />
+                    <span>{p.slice(0, 3)}</span>
                   </button>
                 );
               }
@@ -582,7 +584,7 @@ export function FilterSidebar({
                   onSaveView(newViewName.trim());
                   setNewViewName("");
                 }}
-                className="px-2.5 py-1 text-xs bg-[#3d4a63] dark:bg-[#8ea2c4] text-white dark:text-[#111214] rounded hover:bg-indigo-700 font-medium cursor-pointer"
+                className="px-2.5 py-1 text-xs bg-[#3d4a63] hover:bg-[#2e394e] dark:bg-[#8ea2c4] dark:hover:bg-[#a3b5d4] text-white dark:text-[#111214] rounded font-medium cursor-pointer"
               >
                 Save
               </button>

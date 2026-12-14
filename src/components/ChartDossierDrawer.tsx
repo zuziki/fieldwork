@@ -5,7 +5,6 @@ import { X, Plus, Trash2, Clock, MapPin, ShieldCheck, AlertCircle, AlertTriangle
 import type { ChartRecord, Element, Modality, NodeMode, ZodiacMode } from "@/types/fieldwork";
 import {
   ALL_PLANETS,
-  PLANET_GLYPHS,
   RETROGRADE_PLANETS,
   applyZodiac,
   formatDegree,
@@ -19,6 +18,7 @@ import {
   isTimeUncertain,
 } from "@/lib/astro/chartHelpers";
 import { formatUtcOffset } from "@/lib/geo/cities";
+import { PlanetGlyph } from "./PlanetGlyph";
 
 interface ChartDossierDrawerProps {
   chart: ChartRecord | null;
@@ -111,7 +111,7 @@ export function ChartDossierDrawer({
   };
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-stone-900/30 backdrop-blur-[1px]">
+    <div className="fixed inset-0 z-40 flex justify-end bg-black/45 backdrop-blur-[1px]">
       <div className="w-full max-w-2xl bg-[var(--bg-surface)] h-full shadow-2xl border-l border-[var(--border-hairline)] flex flex-col">
         {/* Header */}
         <div className="px-5 py-4 border-b border-[var(--border-hairline)] flex items-start justify-between gap-4">
@@ -122,7 +122,7 @@ export function ChartDossierDrawer({
                 Rodden {chart.roddenRating}
               </span>
               {chart.untimed && (
-                <span className="px-1.5 py-0.5 text-[11px] font-medium rounded bg-amber-100 text-amber-800">
+                <span className="px-1.5 py-0.5 text-[11px] font-medium rounded badge-rx">
                   Untimed (12:00 UT)
                 </span>
               )}
@@ -132,7 +132,7 @@ export function ChartDossierDrawer({
                 </span>
               )}
               {e.sect && !chart.untimed && (
-                <span className="px-1.5 py-0.5 text-[11px] font-medium rounded bg-indigo-50 text-[#3d4a63] dark:text-[#8ea2c4] capitalize">
+                <span className="px-1.5 py-0.5 text-[11px] font-medium rounded badge-nodal capitalize">
                   {e.sect} Chart
                 </span>
               )}
@@ -162,7 +162,7 @@ export function ChartDossierDrawer({
                   onClose();
                 }
               }}
-              className="p-1.5 text-[var(--text-muted)] hover:text-red-600 rounded hover:bg-red-50 cursor-pointer"
+              className="p-1.5 text-[var(--text-muted)] hover:text-[#8e4137] dark:hover:text-[#fab8ae] rounded hover:bg-[var(--bg-subtle)] cursor-pointer"
               title="Delete chart"
             >
               <Trash2 className="w-4 h-4" />
@@ -189,7 +189,7 @@ export function ChartDossierDrawer({
           {timeUncertain && (
             <div className="p-3 rounded-lg badge-rx text-xs space-y-2">
               <div className="flex items-start gap-2">
-                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                 <div className="space-y-1">
                   <div className="font-semibold">
                     {chart.untimed
@@ -197,14 +197,14 @@ export function ChartDossierDrawer({
                       : `Birth time is ${chart.birthTime} — possible Astro Gold placeholder for unknown time`}
                   </div>
                   {moonSpan && (
-                    <div className="text-amber-900 tabular-nums">
+                    <div className="opacity-90 tabular-nums">
                       24h Moon range (00:00–24:00 UT):{" "}
                       <strong className="font-mono">
                         {formatDegree(applyZodiac(moonSpan.startLon, zodiacMode, ayan))} →{" "}
                         {formatDegree(applyZodiac(moonSpan.endLon, zodiacMode, ayan))}
                       </strong>
                       {moonSpan.changesSign && (
-                        <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-200/80 text-amber-950 font-semibold text-[10px]">
+                        <span className="ml-1.5 px-1.5 py-0.5 rounded bg-black/10 dark:bg-white/10 font-semibold text-[10px]">
                           Changes sign on this date
                         </span>
                       )}
@@ -216,13 +216,13 @@ export function ChartDossierDrawer({
                 <div className="flex items-center gap-2 pl-6">
                   <button
                     onClick={() => onSetTimeStatus(chart.id, "untimed")}
-                    className="px-2.5 py-1 rounded bg-amber-700 hover:bg-amber-800 text-white font-medium text-[11px] cursor-pointer"
+                    className="px-2.5 py-1 rounded bg-[#7d5b20] hover:bg-[#694912] dark:bg-[#f0cc80] dark:hover:bg-[#f6d894] text-white dark:text-[#111214] font-semibold text-[11px] cursor-pointer"
                   >
                     Mark as Untimed
                   </button>
                   <button
                     onClick={() => onSetTimeStatus(chart.id, "verified")}
-                    className="px-2.5 py-1 rounded bg-[var(--bg-surface)] hover:bg-amber-100 border border-amber-300 text-amber-900 font-medium text-[11px] flex items-center gap-1 cursor-pointer"
+                    className="px-2.5 py-1 rounded bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] border border-[var(--border-strong)] text-[var(--text-primary)] font-medium text-[11px] flex items-center gap-1 cursor-pointer"
                   >
                     <CheckCircle2 className="w-3 h-3" /> Confirm exact {chart.birthTime} time
                   </button>
@@ -307,7 +307,10 @@ export function ChartDossierDrawer({
                     return (
                       <tr key={id} className="hover:bg-[var(--bg-canvas)]">
                         <td className="py-1.5 px-2.5 font-medium text-[var(--text-primary)]">
-                          {PLANET_GLYPHS[id]} {id}
+                          <span className="inline-flex items-center gap-1.5">
+                            <PlanetGlyph planet={id} className="w-3.5 h-3.5" />
+                            <span>{id}</span>
+                          </span>
                           {p.wholeSignHouse && (
                             <span className="ml-1.5 text-[10px] text-[var(--text-muted)]">
                               H{p.wholeSignHouse}
@@ -315,13 +318,13 @@ export function ChartDossierDrawer({
                           )}
                         </td>
                         <td className="py-1.5 px-2.5 font-mono text-[var(--text-primary)]">
-                          <span className={isImpreciseMoon ? "text-[#947647] dark:text-[#c7a670]" : ""}>
+                          <span className={isImpreciseMoon ? "text-[var(--brass)]" : ""}>
                             {isImpreciseMoon ? "~" : ""}
                             {formatDegree(pos)}
                           </span>
                           {p.anaretic && (
                             <span
-                              className="ml-1 px-1 py-0.5 rounded bg-stone-200 text-[var(--text-secondary)] font-sans font-semibold text-[9px]"
+                              className="ml-1 px-1 py-0.5 rounded bg-[var(--bg-hover)] text-[var(--text-secondary)] border border-[var(--border-hairline)] font-sans font-semibold text-[9px]"
                               title="Anaretic degree (29°)"
                             >
                               29°
@@ -353,7 +356,7 @@ export function ChartDossierDrawer({
                           )}
                           {p.timeSensitiveSign && (
                             <span
-                              className="ml-1 text-[10px] text-amber-600 font-sans"
+                              className="ml-1 text-[10px] text-[var(--brass)] font-sans"
                               title="Sign changes during birth date"
                             >
                               *
@@ -444,9 +447,9 @@ export function ChartDossierDrawer({
                       key={el}
                       className={`px-2 py-0.5 rounded font-medium tabular-nums ${
                         isVoid
-                          ? "badge-station border border-rose-200 font-semibold"
+                          ? "badge-station font-semibold"
                           : isSingleton
-                          ? "badge-nodal border border-indigo-200"
+                          ? "badge-nodal"
                           : "bg-[var(--bg-surface)] text-[var(--text-secondary)] border border-[var(--border-hairline)]"
                       }`}
                     >
@@ -474,29 +477,59 @@ export function ChartDossierDrawer({
                 {e.stelliumSigns.map((sign) => (
                   <span
                     key={`st-${sign}`}
-                    className="px-2 py-0.5 rounded bg-amber-100/80 text-amber-950 font-medium"
+                    className="px-2 py-0.5 rounded badge-rx font-medium"
                   >
                     Stellium in {sign}
                   </span>
                 ))}
                 {anareticPlanets.length > 0 && (
-                  <span className="px-2 py-0.5 rounded bg-[var(--bg-hover)] text-[var(--text-primary)] font-medium">
-                    29° Anaretic: {anareticPlanets.map((p) => PLANET_GLYPHS[p]).join(" ")}
+                  <span className="px-2 py-0.5 rounded bg-[var(--bg-hover)] text-[var(--text-primary)] font-medium inline-flex items-center gap-1">
+                    <span>29° Anaretic:</span>
+                    {anareticPlanets.map((p) => (
+                      <PlanetGlyph key={p} planet={p} className="w-3.5 h-3.5" />
+                    ))}
                   </span>
                 )}
                 {nnPlanets.length > 0 && (
-                  <span className="px-2 py-0.5 rounded badge-nodal font-medium">
-                    ☌ ☊ North Node: {nnPlanets.map((p) => `${PLANET_GLYPHS[p]} ${p}`).join(", ")}
+                  <span className="px-2 py-0.5 rounded badge-nodal font-medium inline-flex items-center gap-1 flex-wrap">
+                    <span>☌ ☊ North Node:</span>
+                    {nnPlanets.map((p, idx) => (
+                      <span key={p} className="inline-flex items-center gap-0.5">
+                        <PlanetGlyph planet={p} className="w-3.5 h-3.5" />
+                        <span>
+                          {p}
+                          {idx < nnPlanets.length - 1 ? "," : ""}
+                        </span>
+                      </span>
+                    ))}
                   </span>
                 )}
                 {snPlanets.length > 0 && (
-                  <span className="px-2 py-0.5 rounded badge-nodal font-medium">
-                    ☌ ☋ South Node: {snPlanets.map((p) => `${PLANET_GLYPHS[p]} ${p}`).join(", ")}
+                  <span className="px-2 py-0.5 rounded badge-nodal font-medium inline-flex items-center gap-1 flex-wrap">
+                    <span>☌ ☋ South Node:</span>
+                    {snPlanets.map((p, idx) => (
+                      <span key={p} className="inline-flex items-center gap-0.5">
+                        <PlanetGlyph planet={p} className="w-3.5 h-3.5" />
+                        <span>
+                          {p}
+                          {idx < snPlanets.length - 1 ? "," : ""}
+                        </span>
+                      </span>
+                    ))}
                   </span>
                 )}
                 {bendingPlanets.length > 0 && (
-                  <span className="px-2 py-0.5 rounded badge-eclipse font-medium">
-                    □ Bendings: {bendingPlanets.map((p) => `${PLANET_GLYPHS[p]} ${p}`).join(", ")}
+                  <span className="px-2 py-0.5 rounded badge-eclipse font-medium inline-flex items-center gap-1 flex-wrap">
+                    <span>□ Bendings:</span>
+                    {bendingPlanets.map((p, idx) => (
+                      <span key={p} className="inline-flex items-center gap-0.5">
+                        <PlanetGlyph planet={p} className="w-3.5 h-3.5" />
+                        <span>
+                          {p}
+                          {idx < bendingPlanets.length - 1 ? "," : ""}
+                        </span>
+                      </span>
+                    ))}
                   </span>
                 )}
               </div>
@@ -515,10 +548,13 @@ export function ChartDossierDrawer({
                     key={planet}
                     className="flex items-center justify-between px-3 py-2 rounded-lg badge-station text-xs"
                   >
-                    <span className="font-semibold text-[#8e4137] dark:text-[#e69b91]">
-                      {PLANET_GLYPHS[planet]} {planet} {snap.nearestStationType}
+                    <span className="font-semibold inline-flex items-center gap-1.5">
+                      <PlanetGlyph planet={planet} className="w-3.5 h-3.5" />
+                      <span>
+                        {planet} {snap.nearestStationType}
+                      </span>
                     </span>
-                    <span className="tabular-nums text-[#8e4137] dark:text-[#e69b91]">
+                    <span className="tabular-nums">
                       {snap.nearestStationMs
                         ? new Date(snap.nearestStationMs).toISOString().slice(0, 10)
                         : ""}{" "}
@@ -685,7 +721,7 @@ export function ChartDossierDrawer({
               }}
               rows={4}
               placeholder="Add interpretive observations, case notes, or research context..."
-              className="w-full p-2.5 text-xs border border-[var(--border-hairline)] rounded-lg bg-[var(--bg-canvas)] focus:bg-[var(--bg-surface)] focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+              className="w-full p-2.5 text-xs border border-[var(--border-hairline)] rounded-lg bg-[var(--bg-canvas)] focus:bg-[var(--bg-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/30 focus:border-[var(--accent)]"
             />
           </div>
         </div>

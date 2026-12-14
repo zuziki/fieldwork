@@ -172,9 +172,9 @@ export function CohortStatsPanel({ filtered, allCharts }: CohortStatsPanelProps)
                       <td
                         className={`py-1.5 px-2.5 text-right font-semibold ${
                           row.lift >= 1.35
-                            ? "text-[#2f6357] dark:text-[#95cfc0]"
+                            ? "text-[#1c5245] dark:text-[#b3e8d9]"
                             : row.lift <= 0.65
-                            ? "text-rose-700"
+                            ? "text-[#7d2920] dark:text-[#fab8ae]"
                             : "text-[var(--text-secondary)]"
                         }`}
                       >

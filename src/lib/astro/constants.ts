@@ -46,16 +46,16 @@ export const OUTER_RX_PLANETS: RetrogradePlanetId[] = [
 ];
 
 export const PLANET_GLYPHS: Record<PlanetId, string> = {
-  Sun: "☉",
-  Moon: "☽",
-  Mercury: "☿",
-  Venus: "♀",
-  Mars: "♂",
-  Jupiter: "♃",
-  Saturn: "♄",
-  Uranus: "♅",
-  Neptune: "♆",
-  Pluto: "♇",
+  Sun: "☉\uFE0E",
+  Moon: "☽\uFE0E",
+  Mercury: "☿\uFE0E",
+  Venus: "♀\uFE0E",
+  Mars: "♂\uFE0E",
+  Jupiter: "♃\uFE0E",
+  Saturn: "♄\uFE0E",
+  Uranus: "♅\uFE0E",
+  Neptune: "♆\uFE0E",
+  Pluto: "♇\uFE0E",
 };
 
 /** Mean geocentric daily motion in degrees/day (approximate) */
@@ -88,18 +88,18 @@ export const ZODIAC_SIGNS: ZodiacSign[] = [
 ];
 
 export const SIGN_GLYPHS: Record<ZodiacSign, string> = {
-  Aries: "♈",
-  Taurus: "♉",
-  Gemini: "♊",
-  Cancer: "♋",
-  Leo: "♌",
-  Virgo: "♍",
-  Libra: "♎",
-  Scorpio: "♏",
-  Sagittarius: "♐",
-  Capricorn: "♑",
-  Aquarius: "♒",
-  Pisces: "♓",
+  Aries: "♈\uFE0E",
+  Taurus: "♉\uFE0E",
+  Gemini: "♊\uFE0E",
+  Cancer: "♋\uFE0E",
+  Leo: "♌\uFE0E",
+  Virgo: "♍\uFE0E",
+  Libra: "♎\uFE0E",
+  Scorpio: "♏\uFE0E",
+  Sagittarius: "♐\uFE0E",
+  Capricorn: "♑\uFE0E",
+  Aquarius: "♒\uFE0E",
+  Pisces: "♓\uFE0E",
 };
 
 export const SIGN_ABBR: Record<ZodiacSign, string> = {

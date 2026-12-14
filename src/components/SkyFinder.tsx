@@ -13,7 +13,6 @@ import {
   ALL_STATIONS,
 } from "@/lib/astro/indices";
 import {
-  PLANET_GLYPHS,
   RETROGRADE_PLANETS,
   ZODIAC_SIGNS,
   formatDegree,
@@ -21,6 +20,7 @@ import {
 } from "@/lib/astro/constants";
 import { enrichChart } from "@/lib/astro/ephemeris";
 import type { ParsedChartDraft } from "@/lib/importers/types";
+import { PlanetGlyph } from "./PlanetGlyph";
 
 interface SkyFinderProps {
   charts: ChartRecord[];
@@ -151,7 +151,7 @@ export function SkyFinder({
               <option value="ALL">All Planets</option>
               {RETROGRADE_PLANETS.map((p) => (
                 <option key={p} value={p}>
-                  {PLANET_GLYPHS[p]} {p}
+                  {p}
                 </option>
               ))}
             </select>
@@ -200,7 +200,10 @@ export function SkyFinder({
                         {new Date(s.ms).toISOString().slice(0, 16).replace("T", " ")}
                       </td>
                       <td className="py-2 px-3 font-medium">
-                        {PLANET_GLYPHS[s.p]} {s.p}
+                        <span className="inline-flex items-center gap-1.5">
+                          <PlanetGlyph planet={s.p} className="w-3.5 h-3.5" />
+                          <span>{s.p}</span>
+                        </span>
                       </td>
                       <td className="py-2 px-3">
                         <span
@@ -383,7 +386,7 @@ export function SkyFinder({
                 });
                 setSavedNotice(true);
               }}
-              className="px-3.5 py-2 text-xs font-semibold bg-[#3d4a63] dark:bg-[#8ea2c4] text-white dark:text-[#111214] rounded-md hover:bg-indigo-700 flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-2 text-xs font-semibold bg-[#3d4a63] hover:bg-[#2e394e] dark:bg-[#8ea2c4] dark:hover:bg-[#a3b5d4] text-white dark:text-[#111214] rounded-md flex items-center gap-1.5 cursor-pointer"
             >
               <PlusCircle className="w-3.5 h-3.5" /> Save to Collection
             </button>
@@ -399,9 +402,17 @@ export function SkyFinder({
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 text-xs">
               <div className="p-3.5 rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-hairline)] space-y-1">
                 <div className="font-semibold text-[var(--text-secondary)]">Retrogrades ({lookupResult.rxCount})</div>
-                <div className="text-[var(--text-primary)] font-medium">
+                <div className="text-[var(--text-primary)] font-medium flex flex-wrap items-center gap-x-2 gap-y-1">
                   {lookupResult.rxPlanets.length > 0
-                    ? lookupResult.rxPlanets.map((p) => `${PLANET_GLYPHS[p]} ${p}`).join(", ")
+                    ? lookupResult.rxPlanets.map((p, idx) => (
+                        <span key={p} className="inline-flex items-center gap-1">
+                          <PlanetGlyph planet={p} className="w-3.5 h-3.5" />
+                          <span>
+                            {p}
+                            {idx < lookupResult.rxPlanets.length - 1 ? "," : ""}
+                          </span>
+                        </span>
+                      ))
                     : "None (0 Rx)"}
                 </div>
                 <div className="text-[var(--text-muted)]">

@@ -192,7 +192,7 @@ export function ImportModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/40 backdrop-blur-[1px] p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-[1px] p-4">
       <div className="bg-[var(--bg-surface)] rounded-xl shadow-2xl border border-[var(--border-hairline)] w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
         <div className="px-5 py-3.5 border-b border-[var(--border-hairline)] flex items-center justify-between">
           <h2 className="font-bold text-[var(--text-primary)]">Import Charts (100% Local)</h2>
@@ -241,15 +241,15 @@ export function ImportModal({
         <div className="p-5 overflow-y-auto space-y-4">
           {importingProgress && (
             <div className="p-4 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
-              <div className="flex justify-between text-xs font-semibold text-indigo-900 mb-1.5">
+              <div className="flex justify-between text-xs font-semibold text-[var(--text-primary)] mb-1.5">
                 <span>Enriching charts in Web Worker...</span>
                 <span className="tabular-nums">
                   {importingProgress.done} / {importingProgress.total}
                 </span>
               </div>
-              <div className="w-full h-2 bg-indigo-200 rounded-full overflow-hidden">
+              <div className="w-full h-2 bg-[var(--bg-hover)] rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-indigo-600 transition-all"
+                  className="h-full bg-[var(--accent)] transition-all"
                   style={{
                     width: `${Math.round(
                       (importingProgress.done / Math.max(1, importingProgress.total)) * 100
@@ -261,7 +261,7 @@ export function ImportModal({
           )}
 
           {error && (
-            <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-800 text-xs">
+            <div className="p-3 rounded-lg badge-station text-xs">
               {error}
             </div>
           )}
@@ -283,8 +283,8 @@ export function ImportModal({
                 }}
                 className={`block border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition ${
                   dragging
-                    ? "border-indigo-500 bg-indigo-50/70"
-                    : "border-[var(--border-strong)] hover:border-indigo-400 bg-[var(--bg-subtle)]/60"
+                    ? "border-[var(--accent)] bg-[var(--bg-hover)]"
+                    : "border-[var(--border-strong)] hover:border-[var(--accent)] bg-[var(--bg-subtle)]/60"
                 }`}
               >
                 <Upload className="w-8 h-8 text-[#5b6478] dark:text-[#8ea2c4] mx-auto mb-2" />
@@ -379,7 +379,7 @@ export function ImportModal({
                 </button>
                 <button
                   onClick={confirmTabularImport}
-                  className="px-4 py-1.5 text-xs bg-[#3d4a63] dark:bg-[#8ea2c4] text-white dark:text-[#111214] rounded-md hover:bg-indigo-700 font-semibold cursor-pointer"
+                  className="px-4 py-1.5 text-xs bg-[#3d4a63] hover:bg-[#2e394e] dark:bg-[#8ea2c4] dark:hover:bg-[#a3b5d4] text-white dark:text-[#111214] font-semibold cursor-pointer"
                 >
                   Enrich &amp; Import {tabularPreview.rows.length} Charts
                 </button>
@@ -399,7 +399,7 @@ export function ImportModal({
               <div className="flex justify-end">
                 <button
                   onClick={handlePasteImport}
-                  className="px-4 py-1.5 text-xs bg-[#3d4a63] dark:bg-[#8ea2c4] text-white dark:text-[#111214] rounded-md hover:bg-indigo-700 font-semibold cursor-pointer"
+                  className="px-4 py-1.5 text-xs bg-[#3d4a63] hover:bg-[#2e394e] dark:bg-[#8ea2c4] dark:hover:bg-[#a3b5d4] text-white dark:text-[#111214] font-semibold cursor-pointer"
                 >
                   Parse &amp; Preview
                 </button>
@@ -489,7 +489,7 @@ export function ImportModal({
               <div className="flex justify-end pt-2">
                 <button
                   type="submit"
-                  className="px-4 py-1.5 bg-[#3d4a63] dark:bg-[#8ea2c4] text-white dark:text-[#111214] rounded-md hover:bg-indigo-700 font-semibold cursor-pointer"
+                  className="px-4 py-1.5 bg-[#3d4a63] hover:bg-[#2e394e] dark:bg-[#8ea2c4] dark:hover:bg-[#a3b5d4] text-white dark:text-[#111214] font-semibold cursor-pointer"
                 >
                   Enrich &amp; Add Chart
                 </button>
