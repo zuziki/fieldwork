@@ -14,6 +14,8 @@ import {
   HardDriveUpload,
   EyeOff,
   ArrowUpDown,
+  Plus,
+  Trash2,
 } from "lucide-react";
 import {
   DEFAULT_FILTER_STATE,
@@ -318,6 +320,81 @@ export function FieldworkApp() {
     await refreshData(activeCollectionId);
   };
 
+  const handleBulkDelete = async () => {
+    if (selectedRowIds.size === 0) return;
+    if (
+      !confirm(
+        `Delete ${selectedRowIds.size} selected chart${
+          selectedRowIds.size === 1 ? "" : "s"
+        } from this collection? This cannot be undone.`
+      )
+    ) {
+      return;
+    }
+    const ids = Array.from(selectedRowIds);
+    await db.charts.bulkDelete(ids);
+    if (selectedChartId && selectedRowIds.has(selectedChartId)) {
+      setSelectedChartId(null);
+    }
+    setSelectedRowIds(new Set());
+    await refreshData(activeCollectionId);
+  };
+
+  const handleCreateCollection = async () => {
+    const name = prompt("New collection / database name (e.g. Clients, Musicians):");
+    if (!name || !name.trim()) return;
+    const now = Date.now();
+    const col: CollectionRecord = {
+      id: makeId(),
+      name: name.trim(),
+      description: "",
+      createdAt: now,
+      updatedAt: now,
+    };
+    await db.collections.add(col);
+    setSelectedRowIds(new Set());
+    setFilters(DEFAULT_FILTER_STATE);
+    await refreshData(col.id);
+  };
+
+  const handleDeleteOrClearCollection = async () => {
+    const active = collections.find((c) => c.id === activeCollectionId);
+    if (!active) return;
+
+    if (collections.length > 1) {
+      if (
+        !confirm(
+          `Delete collection "${active.name}" and all ${charts.length} charts inside it?`
+        )
+      ) {
+        return;
+      }
+      await db.transaction("rw", db.collections, db.charts, db.savedViews, async () => {
+        await db.charts.where("collectionId").equals(active.id).delete();
+        await db.savedViews.where("collectionId").equals(active.id).delete();
+        await db.collections.delete(active.id);
+      });
+      setSelectedChartId(null);
+      setSelectedRowIds(new Set());
+      setFilters(DEFAULT_FILTER_STATE);
+      await refreshData();
+    } else {
+      if (charts.length === 0) return;
+      if (
+        !confirm(
+          `Clear all ${charts.length} charts from "${active.name}"? (You can download a JSON backup first.)`
+        )
+      ) {
+        return;
+      }
+      await db.charts.where("collectionId").equals(active.id).delete();
+      setSelectedChartId(null);
+      setSelectedRowIds(new Set());
+      setFilters(DEFAULT_FILTER_STATE);
+      await refreshData(active.id);
+    }
+  };
+
   const handleSaveView = async (name: string) => {
     const view: SavedView = {
       id: makeId(),
@@ -422,18 +499,44 @@ export function FieldworkApp() {
             </button>
           </div>
 
-          {/* Collection selector */}
-          <select
-            value={activeCollectionId}
-            onChange={(e) => refreshData(e.target.value)}
-            className="hidden md:block px-2 py-1 border border-stone-200 rounded-md bg-stone-50 text-stone-700 max-w-44 truncate"
-          >
-            {collections.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+          {/* Collection selector + manage buttons */}
+          <div className="hidden md:flex items-center gap-1">
+            <select
+              value={activeCollectionId}
+              onChange={(e) => {
+                setSelectedRowIds(new Set());
+                setSelectedChartId(null);
+                refreshData(e.target.value);
+              }}
+              className="px-2 py-1 border border-stone-200 rounded-md bg-stone-50 text-stone-700 max-w-44 truncate"
+              title="Switch active collection / database"
+            >
+              {collections.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            <button
+              onClick={handleCreateCollection}
+              className="p-1.5 border border-stone-200 hover:bg-stone-100 rounded-md text-stone-600 cursor-pointer"
+              title="Create new separate collection / database"
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </button>
+            <button
+              onClick={handleDeleteOrClearCollection}
+              disabled={collections.length === 1 && charts.length === 0}
+              className="p-1.5 border border-stone-200 hover:bg-red-50 hover:text-red-600 hover:border-red-200 rounded-md text-stone-500 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+              title={
+                collections.length > 1
+                  ? "Delete active collection"
+                  : "Clear all charts from this collection"
+              }
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
 
           <button
             onClick={() => setImportOpen(true)}
@@ -558,6 +661,12 @@ export function FieldworkApp() {
                     Apply Tag
                   </button>
                 </div>
+                <button
+                  onClick={handleBulkDelete}
+                  className="px-2.5 py-1 bg-white border border-red-200 text-red-700 hover:bg-red-50 rounded font-medium flex items-center gap-1 cursor-pointer"
+                >
+                  <Trash2 className="w-3 h-3" /> Delete Selected
+                </button>
                 <button
                   onClick={() => setSelectedRowIds(new Set())}
                   className="ml-auto text-indigo-700 hover:underline cursor-pointer"
