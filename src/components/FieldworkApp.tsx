@@ -506,6 +506,7 @@ export function FieldworkApp() {
               onChange={(e) => {
                 setSelectedRowIds(new Set());
                 setSelectedChartId(null);
+                setFilters(DEFAULT_FILTER_STATE);
                 refreshData(e.target.value);
               }}
               className="px-2 py-1 border border-stone-200 rounded-md bg-stone-50 text-stone-700 max-w-44 truncate"
