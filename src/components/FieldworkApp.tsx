@@ -1,0 +1,712 @@
+"use client";
+
+import React from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import {
+  Upload,
+  Download,
+  ShieldCheck,
+  Database,
+  Compass,
+  Sparkles,
+  Tag,
+  HardDriveDownload,
+  HardDriveUpload,
+  EyeOff,
+} from "lucide-react";
+import {
+  DEFAULT_FILTER_STATE,
+  type ChartRecord,
+  type CollectionRecord,
+  type FilterState,
+  type SavedView,
+  type ZodiacMode,
+} from "@/types/fieldwork";
+import {
+  chartDedupKey,
+  db,
+  ensureDefaultCollection,
+  exportFullBackupJson,
+  importFullBackupJson,
+  loadSampleChartsIntoCollection,
+  makeId,
+} from "@/lib/db/fieldworkDb";
+import { countActiveFilters, filterCharts } from "@/lib/filters/filterCharts";
+import { buildEnrichedCsv, downloadTextFile } from "@/lib/exporters/exportCsv";
+import {
+  PLANET_GLYPHS,
+  RETROGRADE_PLANETS,
+  applyZodiac,
+  formatDegree,
+} from "@/lib/astro/constants";
+import { enrichChart } from "@/lib/astro/ephemeris";
+import type { ParsedChartDraft } from "@/lib/importers/types";
+import { FilterSidebar } from "./FilterSidebar";
+import { CohortStatsPanel } from "./CohortStatsPanel";
+import { ChartDossierDrawer } from "./ChartDossierDrawer";
+import { ImportModal } from "./ImportModal";
+import { SkyFinder } from "./SkyFinder";
+
+export function FieldworkApp() {
+  const [mode, setMode] = React.useState<"workbench" | "skyfinder">("workbench");
+  const [zodiacMode, setZodiacMode] = React.useState<ZodiacMode>("tropical");
+  const [collections, setCollections] = React.useState<CollectionRecord[]>([]);
+  const [activeCollectionId, setActiveCollectionId] = React.useState<string>("");
+  const [charts, setCharts] = React.useState<ChartRecord[]>([]);
+  const [savedViews, setSavedViews] = React.useState<SavedView[]>([]);
+  const [filters, setFilters] = React.useState<FilterState>(DEFAULT_FILTER_STATE);
+
+  const [selectedChartId, setSelectedChartId] = React.useState<string | null>(null);
+  const [selectedRowIds, setSelectedRowIds] = React.useState<Set<string>>(new Set());
+  const [bulkTagInput, setBulkTagInput] = React.useState("");
+  const [importOpen, setImportOpen] = React.useState(false);
+  const [importingProgress, setImportingProgress] = React.useState<{
+    done: number;
+    total: number;
+  } | null>(null);
+
+  const tableParentRef = React.useRef<HTMLDivElement>(null);
+
+  // Initialize IndexedDB & load default collection
+  const refreshData = React.useCallback(async (colId?: string) => {
+    const defCol = await ensureDefaultCollection();
+    const cols = await db.collections.toArray();
+    setCollections(cols);
+    const targetId = colId || defCol.id;
+    setActiveCollectionId(targetId);
+
+    const [colCharts, colViews] = await Promise.all([
+      db.charts.where("collectionId").equals(targetId).toArray(),
+      db.savedViews.where("collectionId").equals(targetId).toArray(),
+    ]);
+    colCharts.sort((a, b) => a.name.localeCompare(b.name));
+    setCharts(colCharts);
+    setSavedViews(colViews);
+  }, []);
+
+  React.useEffect(() => {
+    refreshData();
+  }, [refreshData]);
+
+  const filteredCharts = React.useMemo(
+    () => filterCharts(charts, filters, zodiacMode),
+    [charts, filters, zodiacMode]
+  );
+
+  const activeFilterCount = React.useMemo(
+    () => countActiveFilters(filters),
+    [filters]
+  );
+
+  const availableTags = React.useMemo(() => {
+    const map = new Map<string, number>();
+    for (const c of charts) {
+      for (const t of c.tags) {
+        map.set(t, (map.get(t) ?? 0) + 1);
+      }
+    }
+    return Array.from(map.entries())
+      .map(([tag, count]) => ({ tag, count }))
+      .sort((a, b) => b.count - a.count);
+  }, [charts]);
+
+  const selectedChart = React.useMemo(
+    () => charts.find((c) => c.id === selectedChartId) || null,
+    [charts, selectedChartId]
+  );
+
+  const rowVirtualizer = useVirtualizer({
+    count: filteredCharts.length,
+    getScrollElement: () => tableParentRef.current,
+    estimateSize: () => 44,
+    overscan: 12,
+  });
+
+  // Batch enrich & import using Web Worker (falls back to sync for tiny batches)
+  const handleImportDrafts = async (drafts: ParsedChartDraft[]) => {
+    if (!activeCollectionId || drafts.length === 0) return;
+
+    const existingKeys = new Set(
+      charts.map((c) => chartDedupKey(c.name, c.birthDate, c.birthTime))
+    );
+    const uniqueDrafts = drafts.filter(
+      (d) => !existingKeys.has(chartDedupKey(d.name, d.birthDate, d.birthTime))
+    );
+    if (uniqueDrafts.length === 0) return;
+
+    setImportingProgress({ done: 0, total: uniqueDrafts.length });
+    const now = Date.now();
+
+    const enrichAll = async (): Promise<ChartRecord[]> => {
+      if (typeof Worker !== "undefined" && uniqueDrafts.length >= 15) {
+        return new Promise((resolve) => {
+          const worker = new Worker(
+            new URL("../workers/enrich.worker.ts", import.meta.url)
+          );
+          const items = uniqueDrafts.map((d, idx) => ({
+            id: String(idx),
+            input: {
+              birthDate: d.birthDate,
+              birthTime: d.birthTime,
+              untimed: d.untimed,
+              utcOffsetMinutes: d.utcOffsetMinutes,
+              lat: d.lat,
+              lon: d.lon,
+            },
+          }));
+          worker.onmessage = (ev) => {
+            if (ev.data.type === "progress") {
+              setImportingProgress({ done: ev.data.done, total: ev.data.total });
+            } else if (ev.data.type === "done") {
+              const records: ChartRecord[] = ev.data.results.map(
+                (r: { id: string; enrichment: ChartRecord["enrichment"] }) => {
+                  const d = uniqueDrafts[Number(r.id)];
+                  return {
+                    id: makeId(),
+                    collectionId: activeCollectionId,
+                    ...d,
+                    enrichment: r.enrichment,
+                    createdAt: now,
+                    updatedAt: now,
+                  };
+                }
+              );
+              worker.terminate();
+              resolve(records);
+            }
+          };
+          worker.postMessage({ type: "enrich-batch", items });
+        });
+      }
+
+      return uniqueDrafts.map((d) => ({
+        id: makeId(),
+        collectionId: activeCollectionId,
+        ...d,
+        enrichment: enrichChart({
+          birthDate: d.birthDate,
+          birthTime: d.birthTime,
+          untimed: d.untimed,
+          utcOffsetMinutes: d.utcOffsetMinutes,
+          lat: d.lat,
+          lon: d.lon,
+        }),
+        createdAt: now,
+        updatedAt: now,
+      }));
+    };
+
+    const records = await enrichAll();
+    await db.charts.bulkAdd(records);
+    setImportingProgress(null);
+    await refreshData(activeCollectionId);
+  };
+
+  const handleUpdateChart = async (
+    id: string,
+    patch: Partial<Pick<ChartRecord, "tags" | "notes">>
+  ) => {
+    await db.charts.update(id, { ...patch, updatedAt: Date.now() });
+    setCharts((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, ...patch } : c))
+    );
+  };
+
+  const handleDeleteChart = async (id: string) => {
+    await db.charts.delete(id);
+    setCharts((prev) => prev.filter((c) => c.id !== id));
+  };
+
+  const handleBulkTag = async () => {
+    const tag = bulkTagInput.trim().toLowerCase();
+    if (!tag || selectedRowIds.size === 0) return;
+    const ids = Array.from(selectedRowIds);
+    await db.transaction("rw", db.charts, async () => {
+      for (const id of ids) {
+        const c = await db.charts.get(id);
+        if (c && !c.tags.includes(tag)) {
+          await db.charts.update(id, {
+            tags: [...c.tags, tag],
+            updatedAt: Date.now(),
+          });
+        }
+      }
+    });
+    setBulkTagInput("");
+    setSelectedRowIds(new Set());
+    await refreshData(activeCollectionId);
+  };
+
+  const handleSaveView = async (name: string) => {
+    const view: SavedView = {
+      id: makeId(),
+      collectionId: activeCollectionId,
+      name,
+      filters,
+      createdAt: Date.now(),
+    };
+    await db.savedViews.add(view);
+    setSavedViews((prev) => [...prev, view]);
+  };
+
+  const handleDeleteView = async (id: string) => {
+    await db.savedViews.delete(id);
+    setSavedViews((prev) => prev.filter((v) => v.id !== id));
+  };
+
+  const handleBackupDownload = async () => {
+    const json = await exportFullBackupJson();
+    downloadTextFile(
+      json,
+      `fieldwork-backup-${new Date().toISOString().slice(0, 10)}.json`,
+      "application/json"
+    );
+  };
+
+  const handleBackupRestore = async (file: File) => {
+    try {
+      const text = await file.text();
+      await importFullBackupJson(text);
+      await refreshData(activeCollectionId);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Failed to restore backup.");
+    }
+  };
+
+  return (
+    <div className="h-screen flex flex-col bg-stone-50 text-stone-900 overflow-hidden">
+      {/* Top Navigation Bar */}
+      <header className="h-14 shrink-0 border-b border-stone-200 bg-white px-4 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 rounded-lg bg-stone-900 text-amber-300 flex items-center justify-center font-bold text-sm">
+              ℞
+            </div>
+            <div>
+              <div className="font-bold text-sm leading-tight tracking-tight">
+                Fieldwork
+              </div>
+              <div className="text-[10px] text-emerald-700 font-medium flex items-center gap-0.5">
+                <ShieldCheck className="w-2.5 h-2.5" /> 100% Local · 0 bytes sent
+              </div>
+            </div>
+          </div>
+
+          <nav className="flex bg-stone-100 p-0.5 rounded-lg text-xs font-medium">
+            <button
+              onClick={() => setMode("workbench")}
+              className={`px-3 py-1 rounded-md flex items-center gap-1.5 cursor-pointer ${
+                mode === "workbench"
+                  ? "bg-white text-stone-900 shadow-sm"
+                  : "text-stone-600"
+              }`}
+            >
+              <Database className="w-3.5 h-3.5" /> Collection Workbench
+            </button>
+            <button
+              onClick={() => setMode("skyfinder")}
+              className={`px-3 py-1 rounded-md flex items-center gap-1.5 cursor-pointer ${
+                mode === "skyfinder"
+                  ? "bg-white text-stone-900 shadow-sm"
+                  : "text-stone-600"
+              }`}
+            >
+              <Compass className="w-3.5 h-3.5" /> Sky Finder
+            </button>
+          </nav>
+        </div>
+
+        <div className="flex items-center gap-2 text-xs">
+          {/* Zodiac Mode */}
+          <div className="hidden sm:flex border border-stone-200 rounded-md overflow-hidden">
+            <button
+              onClick={() => setZodiacMode("tropical")}
+              className={`px-2 py-1 cursor-pointer ${
+                zodiacMode === "tropical"
+                  ? "bg-stone-800 text-white"
+                  : "bg-white text-stone-600"
+              }`}
+            >
+              Tropical
+            </button>
+            <button
+              onClick={() => setZodiacMode("sidereal")}
+              className={`px-2 py-1 cursor-pointer ${
+                zodiacMode === "sidereal"
+                  ? "bg-stone-800 text-white"
+                  : "bg-white text-stone-600"
+              }`}
+            >
+              Sidereal
+            </button>
+          </div>
+
+          {/* Collection selector */}
+          <select
+            value={activeCollectionId}
+            onChange={(e) => refreshData(e.target.value)}
+            className="hidden md:block px-2 py-1 border border-stone-200 rounded-md bg-stone-50 text-stone-700 max-w-44 truncate"
+          >
+            {collections.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+
+          <button
+            onClick={() => setImportOpen(true)}
+            className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-md font-semibold flex items-center gap-1.5 cursor-pointer"
+          >
+            <Upload className="w-3.5 h-3.5" /> Import
+          </button>
+
+          {filteredCharts.length > 0 && (
+            <>
+              <button
+                onClick={() => {
+                  const csv = buildEnrichedCsv(
+                    filteredCharts,
+                    zodiacMode,
+                    filters.stationWindowDays,
+                    false
+                  );
+                  downloadTextFile(
+                    csv,
+                    `fieldwork-enriched-${new Date().toISOString().slice(0, 10)}.csv`
+                  );
+                }}
+                className="px-2.5 py-1.5 border border-stone-200 hover:bg-stone-50 rounded-md font-medium text-stone-700 flex items-center gap-1 cursor-pointer"
+                title="Export filtered charts with all computed astronomical columns"
+              >
+                <Download className="w-3.5 h-3.5" /> Enriched CSV
+              </button>
+              <button
+                onClick={() => {
+                  const csv = buildEnrichedCsv(
+                    filteredCharts,
+                    zodiacMode,
+                    filters.stationWindowDays,
+                    true
+                  );
+                  downloadTextFile(
+                    csv,
+                    `fieldwork-anonymized-${new Date().toISOString().slice(0, 10)}.csv`
+                  );
+                }}
+                className="hidden lg:flex px-2.5 py-1.5 border border-stone-200 hover:bg-stone-50 rounded-md font-medium text-stone-700 items-center gap-1 cursor-pointer"
+                title="GDPR-safe export: strips names, cities, notes, and exact timestamps"
+              >
+                <EyeOff className="w-3.5 h-3.5" /> Anonymized
+              </button>
+            </>
+          )}
+
+          {/* Local Backup / Restore */}
+          <button
+            onClick={handleBackupDownload}
+            className="p-1.5 border border-stone-200 hover:bg-stone-50 rounded-md text-stone-600 cursor-pointer"
+            title="Download full JSON backup"
+          >
+            <HardDriveDownload className="w-3.5 h-3.5" />
+          </button>
+          <label
+            className="p-1.5 border border-stone-200 hover:bg-stone-50 rounded-md text-stone-600 cursor-pointer"
+            title="Restore from JSON backup"
+          >
+            <HardDriveUpload className="w-3.5 h-3.5" />
+            <input
+              type="file"
+              accept=".json"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) handleBackupRestore(f);
+              }}
+            />
+          </label>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      {mode === "skyfinder" ? (
+        <SkyFinder
+          charts={charts}
+          zodiacMode={zodiacMode}
+          onSaveSingleChart={async (draft) => {
+            await handleImportDrafts([draft]);
+          }}
+        />
+      ) : (
+        <div className="flex-1 flex overflow-hidden">
+          <FilterSidebar
+            filters={filters}
+            onChange={setFilters}
+            availableTags={availableTags}
+            savedViews={savedViews}
+            onSaveView={handleSaveView}
+            onDeleteView={handleDeleteView}
+            activeFilterCount={activeFilterCount}
+          />
+
+          <main className="flex-1 flex flex-col overflow-hidden">
+            <CohortStatsPanel filtered={filteredCharts} allCharts={charts} />
+
+            {/* Bulk Tag Bar */}
+            {selectedRowIds.size > 0 && (
+              <div className="px-4 py-2 bg-indigo-50 border-b border-indigo-200 flex items-center gap-3 text-xs">
+                <span className="font-semibold text-indigo-900">
+                  {selectedRowIds.size} selected
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <Tag className="w-3.5 h-3.5 text-indigo-600" />
+                  <input
+                    type="text"
+                    value={bulkTagInput}
+                    onChange={(e) => setBulkTagInput(e.target.value)}
+                    placeholder="Add tag to selected..."
+                    className="px-2 py-1 border border-indigo-200 rounded bg-white"
+                  />
+                  <button
+                    onClick={handleBulkTag}
+                    className="px-2.5 py-1 bg-indigo-600 text-white rounded font-medium hover:bg-indigo-700 cursor-pointer"
+                  >
+                    Apply Tag
+                  </button>
+                </div>
+                <button
+                  onClick={() => setSelectedRowIds(new Set())}
+                  className="ml-auto text-indigo-700 hover:underline cursor-pointer"
+                >
+                  Clear selection
+                </button>
+              </div>
+            )}
+
+            {/* Empty State */}
+            {charts.length === 0 ? (
+              <div className="flex-1 flex items-center justify-center p-8">
+                <div className="max-w-md text-center space-y-4">
+                  <div className="w-12 h-12 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center mx-auto text-2xl font-bold">
+                    ℞
+                  </div>
+                  <h1 className="text-xl font-bold text-stone-900">
+                    Welcome to Fieldwork
+                  </h1>
+                  <p className="text-sm text-stone-600">
+                    Drop a <code>.qck</code> (Solar Fire / Astro Gold), <code>.csv</code>,{" "}
+                    <code>.xlsx</code>, or <code>.aaf</code> file to auto-enrich every chart with
+                    retrogrades, stations, eclipses, prenatal lunations, and OOB planets—100% in
+                    your browser.
+                  </p>
+                  <div className="flex items-center justify-center gap-2.5 pt-2">
+                    <button
+                      onClick={() => setImportOpen(true)}
+                      className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Upload className="w-4 h-4" /> Import Your Charts
+                    </button>
+                    <button
+                      onClick={async () => {
+                        await loadSampleChartsIntoCollection(activeCollectionId);
+                        await refreshData(activeCollectionId);
+                      }}
+                      className="px-4 py-2 bg-white hover:bg-stone-100 border border-stone-300 text-stone-800 rounded-lg text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Sparkles className="w-4 h-4 text-amber-600" /> Load 20 Sample Charts
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              /* Virtualized Data Table */
+              <div className="flex-1 flex flex-col overflow-hidden">
+                {/* Table Header */}
+                <div className="grid grid-cols-[32px_1.5fr_95px_115px_115px_52px_1.4fr_1.1fr_100px] gap-2 px-4 py-2 bg-stone-100 border-b border-stone-200 text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+                  <div>
+                    <input
+                      type="checkbox"
+                      checked={
+                        filteredCharts.length > 0 &&
+                        selectedRowIds.size === filteredCharts.length
+                      }
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setSelectedRowIds(new Set(filteredCharts.map((c) => c.id)));
+                        } else {
+                          setSelectedRowIds(new Set());
+                        }
+                      }}
+                    />
+                  </div>
+                  <div>Name &amp; Tags</div>
+                  <div>Birth Date</div>
+                  <div>Sun</div>
+                  <div>Moon</div>
+                  <div className="text-center">Rx #</div>
+                  <div>Retrogrades &amp; Stations (±{filters.stationWindowDays}d)</div>
+                  <div>Eclipse / OOB</div>
+                  <div className="text-right">Syzygy</div>
+                </div>
+
+                <div ref={tableParentRef} className="flex-1 overflow-y-auto">
+                  <div
+                    style={{
+                      height: `${rowVirtualizer.getTotalSize()}px`,
+                      position: "relative",
+                      width: "100%",
+                    }}
+                  >
+                    {rowVirtualizer.getVirtualItems().map((vRow) => {
+                      const c = filteredCharts[vRow.index];
+                      const e = c.enrichment;
+                      const sunPos = applyZodiac(
+                        e.planets.Sun.lon,
+                        zodiacMode,
+                        e.lahiriAyanamsha
+                      );
+                      const moonPos = applyZodiac(
+                        e.planets.Moon.lon,
+                        zodiacMode,
+                        e.lahiriAyanamsha
+                      );
+                      const stationsInWin = RETROGRADE_PLANETS.filter((p) => {
+                        const d = e.planets[p].daysToStation;
+                        return d !== null && Math.abs(d) <= filters.stationWindowDays;
+                      });
+
+                      return (
+                        <div
+                          key={c.id}
+                          style={{
+                            position: "absolute",
+                            top: 0,
+                            left: 0,
+                            width: "100%",
+                            height: `${vRow.size}px`,
+                            transform: `translateY(${vRow.start}px)`,
+                          }}
+                          onClick={() => setSelectedChartId(c.id)}
+                          className="grid grid-cols-[32px_1.5fr_95px_115px_115px_52px_1.4fr_1.1fr_100px] gap-2 px-4 items-center border-b border-stone-100 hover:bg-indigo-50/40 cursor-pointer text-xs tabular-nums"
+                        >
+                          <div onClick={(ev) => ev.stopPropagation()}>
+                            <input
+                              type="checkbox"
+                              checked={selectedRowIds.has(c.id)}
+                              onChange={(ev) => {
+                                const next = new Set(selectedRowIds);
+                                if (ev.target.checked) next.add(c.id);
+                                else next.delete(c.id);
+                                setSelectedRowIds(next);
+                              }}
+                            />
+                          </div>
+                          <div className="truncate">
+                            <span className="font-semibold text-stone-900">
+                              {c.name}
+                            </span>
+                            {c.tags.length > 0 && (
+                              <span className="ml-1.5 text-[10px] text-stone-400">
+                                {c.tags.slice(0, 2).map((t) => `#${t}`).join(" ")}
+                              </span>
+                            )}
+                          </div>
+                          <div className="font-mono text-stone-600">{c.birthDate}</div>
+                          <div className="font-mono text-stone-700">
+                            {formatDegree(sunPos, true)}
+                          </div>
+                          <div className="font-mono text-stone-700">
+                            {formatDegree(moonPos, true)}
+                          </div>
+                          <div className="text-center">
+                            <span
+                              className={`inline-block px-1.5 py-0.5 rounded font-bold text-[11px] ${
+                                e.rxCount >= 4
+                                  ? "bg-amber-200 text-amber-950"
+                                  : e.rxCount === 0
+                                  ? "bg-stone-100 text-stone-500"
+                                  : "bg-amber-50 text-amber-800"
+                              }`}
+                            >
+                              {e.rxCount}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1 overflow-hidden">
+                            {e.rxPlanets.slice(0, 5).map((p) => (
+                              <span
+                                key={p}
+                                className="px-1 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-900 text-[10px]"
+                                title={`${p} Retrograde`}
+                              >
+                                {PLANET_GLYPHS[p]}
+                              </span>
+                            ))}
+                            {stationsInWin.slice(0, 2).map((p) => (
+                              <span
+                                key={`st-${p}`}
+                                className="px-1 py-0.5 rounded bg-rose-100 text-rose-900 font-semibold text-[10px]"
+                                title={`${p} ${e.planets[p].nearestStationType} (${e.planets[p].daysToStation}d)`}
+                              >
+                                {PLANET_GLYPHS[p]}
+                                {e.planets[p].nearestStationType}
+                              </span>
+                            ))}
+                          </div>
+                          <div className="flex items-center gap-1 overflow-hidden">
+                            {e.daysToNearestEclipse !== null &&
+                              Math.abs(e.daysToNearestEclipse) <= 14 && (
+                                <span className="px-1.5 py-0.5 rounded bg-violet-100 text-violet-900 font-medium text-[10px]">
+                                  Ecl {e.daysToNearestEclipse > 0 ? "+" : ""}
+                                  {Math.round(e.daysToNearestEclipse)}d
+                                </span>
+                              )}
+                            {e.oobPlanets.slice(0, 2).map((p) => (
+                              <span
+                                key={`oob-${p}`}
+                                className="px-1 py-0.5 rounded bg-teal-100 text-teal-900 text-[10px]"
+                                title={`${p} Out-of-Bounds`}
+                              >
+                                {PLANET_GLYPHS[p]}OOB
+                              </span>
+                            ))}
+                          </div>
+                          <div className="text-right font-mono text-[11px] text-stone-500">
+                            {e.prenatalSyzygy
+                              ? `${e.prenatalSyzygy.t} ${formatDegree(
+                                  applyZodiac(
+                                    e.prenatalSyzygy.lon,
+                                    zodiacMode,
+                                    e.lahiriAyanamsha
+                                  ),
+                                  true
+                                )}`
+                              : "—"}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+          </main>
+        </div>
+      )}
+
+      <ChartDossierDrawer
+        chart={selectedChart}
+        zodiacMode={zodiacMode}
+        onClose={() => setSelectedChartId(null)}
+        onUpdateChart={handleUpdateChart}
+        onDeleteChart={handleDeleteChart}
+      />
+
+      <ImportModal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onImportDrafts={handleImportDrafts}
+        importingProgress={importingProgress}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,187 @@
+import type {
+  ChartRecord,
+  FilterState,
+  ZodiacMode,
+} from "@/types/fieldwork";
+import {
+  ALL_PLANETS,
+  RETROGRADE_PLANETS,
+  applyZodiac,
+  lonToSign,
+} from "@/lib/astro/constants";
+
+export function filterCharts(
+  charts: ChartRecord[],
+  f: FilterState,
+  zodiacMode: ZodiacMode = "tropical"
+): ChartRecord[] {
+  const q = f.search.trim().toLowerCase();
+
+  return charts.filter((c) => {
+    const e = c.enrichment;
+
+    // 1. Text search across name, notes, tags, city, and customFields
+    if (q) {
+      const hay = [
+        c.name,
+        c.notes,
+        c.city || "",
+        c.country || "",
+        c.birthDate,
+        ...c.tags,
+        ...Object.values(c.customFields || {}),
+      ]
+        .join(" ")
+        .toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+
+    // 2. Rodden & untimed safeguards
+    if (f.roddenHighConfidence && c.roddenRating !== "AA" && c.roddenRating !== "A") {
+      return false;
+    }
+    if (f.excludeUntimed && c.untimed) {
+      return false;
+    }
+
+    // 3. Tags (include & exclude)
+    if (f.tags.length > 0) {
+      const lowerTags = new Set(c.tags.map((t) => t.toLowerCase()));
+      if (f.tagsMode === "all") {
+        if (!f.tags.every((t) => lowerTags.has(t.toLowerCase()))) return false;
+      } else {
+        if (!f.tags.some((t) => lowerTags.has(t.toLowerCase()))) return false;
+      }
+    }
+    if (f.excludeTags.length > 0) {
+      const lowerTags = new Set(c.tags.map((t) => t.toLowerCase()));
+      if (f.excludeTags.some((t) => lowerTags.has(t.toLowerCase()))) return false;
+    }
+
+    // 4. Retrograde planets & counts
+    if (e.rxCount < f.rxCountMin || e.rxCount > f.rxCountMax) return false;
+    if (e.personalRxCount < f.personalRxMin) return false;
+
+    if (f.rxPlanets.length > 0) {
+      if (f.rxMode === "all") {
+        if (!f.rxPlanets.every((p) => e.planets[p].rx)) return false;
+      } else {
+        if (!f.rxPlanets.some((p) => e.planets[p].rx)) return false;
+      }
+    }
+
+    // 5. Stationary planets (dynamic window slider!)
+    if (f.stationaryPlanets.length > 0) {
+      const matchesStation = f.stationaryPlanets.some((p) => {
+        const snap = e.planets[p];
+        if (snap.daysToStation === null) return false;
+        if (Math.abs(snap.daysToStation) > f.stationWindowDays) return false;
+        if (f.stationType !== "any" && snap.nearestStationType !== f.stationType) {
+          return false;
+        }
+        return true;
+      });
+      if (!matchesStation) return false;
+    }
+
+    // 6. Shadow state
+    if (f.shadowState !== "any") {
+      const hasShadow = RETROGRADE_PLANETS.some(
+        (p) => e.planets[p].shadow === f.shadowState
+      );
+      if (!hasShadow) return false;
+    }
+
+    // 7. Out-of-Bounds planets
+    if (f.oobPlanets.length > 0) {
+      if (!f.oobPlanets.some((p) => e.planets[p].oob)) return false;
+    }
+
+    // 8. Eclipse proximity
+    if (f.eclipseWindowDays !== null) {
+      const d =
+        f.eclipseKind === "solar"
+          ? e.daysToNearestSolarEclipse
+          : f.eclipseKind === "lunar"
+          ? e.daysToNearestLunarEclipse
+          : e.daysToNearestEclipse;
+      if (d === null || Math.abs(d) > f.eclipseWindowDays) return false;
+    }
+
+    if (f.pseContactOnly && e.pseContacts.length === 0) return false;
+
+    // 9. Lunar phase & Prenatal Syzygy
+    if (f.lunarPhases.length > 0 && !f.lunarPhases.includes(e.lunarPhase)) {
+      return false;
+    }
+    if (
+      f.prenatalSyzygyType !== "any" &&
+      e.prenatalSyzygy?.t !== f.prenatalSyzygyType
+    ) {
+      return false;
+    }
+
+    // 10. Sect & Solar Phase
+    if (f.sect !== "any" && e.sect !== f.sect) return false;
+    if (f.solarPhase !== "any") {
+      const hasSolarPhase = RETROGRADE_PLANETS.some(
+        (p) => e.planets[p].solarPhase === f.solarPhase
+      );
+      if (!hasSolarPhase) return false;
+    }
+
+    // 11. Sun & Moon Signs (respecting Tropical / Sidereal mode)
+    if (f.sunSigns.length > 0) {
+      const sunSign = lonToSign(
+        applyZodiac(e.planets.Sun.lon, zodiacMode, e.lahiriAyanamsha)
+      );
+      if (!f.sunSigns.includes(sunSign)) return false;
+    }
+    if (f.moonSigns.length > 0) {
+      const moonSign = lonToSign(
+        applyZodiac(e.planets.Moon.lon, zodiacMode, e.lahiriAyanamsha)
+      );
+      if (!f.moonSigns.includes(moonSign)) return false;
+    }
+
+    // 12. Structural signatures
+    if (f.hasStellium && e.stelliumSigns.length === 0) return false;
+    if (f.hasElementVoid && e.elementVoids.length === 0) return false;
+    if (f.hasAnaretic && !ALL_PLANETS.some((p) => e.planets[p].anaretic)) {
+      return false;
+    }
+    if (f.hasBending && !ALL_PLANETS.some((p) => e.planets[p].atBending)) {
+      return false;
+    }
+
+    return true;
+  });
+}
+
+export function countActiveFilters(f: FilterState): number {
+  let n = 0;
+  if (f.search.trim()) n++;
+  if (f.rxPlanets.length > 0) n++;
+  if (f.rxCountMin > 0 || f.rxCountMax < 8) n++;
+  if (f.personalRxMin > 0) n++;
+  if (f.stationaryPlanets.length > 0) n++;
+  if (f.shadowState !== "any") n++;
+  if (f.oobPlanets.length > 0) n++;
+  if (f.eclipseWindowDays !== null) n++;
+  if (f.pseContactOnly) n++;
+  if (f.lunarPhases.length > 0) n++;
+  if (f.prenatalSyzygyType !== "any") n++;
+  if (f.sect !== "any") n++;
+  if (f.solarPhase !== "any") n++;
+  if (f.roddenHighConfidence) n++;
+  if (f.excludeUntimed) n++;
+  if (f.tags.length > 0) n++;
+  if (f.excludeTags.length > 0) n++;
+  if (f.sunSigns.length > 0) n++;
+  if (f.moonSigns.length > 0) n++;
+  if (f.hasStellium) n++;
+  if (f.hasElementVoid) n++;
+  if (f.hasAnaretic) n++;
+  if (f.hasBending) n++;
+  return n;
+}

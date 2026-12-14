@@ -1,0 +1,438 @@
+"use client";
+
+import React from "react";
+import { X, Upload, FileSpreadsheet, ClipboardPaste, PlusCircle, Info } from "lucide-react";
+import { parseQck } from "@/lib/importers/qck";
+import { parseAaf } from "@/lib/importers/aaf";
+import {
+  mapTabularRowsToDrafts,
+  parseCsvText,
+  parseExcelBuffer,
+  type ColumnMapping,
+  type TabularPreview,
+} from "@/lib/importers/tabular";
+import type { ParsedChartDraft } from "@/lib/importers/types";
+import { resolveCityOffline, getUtcOffsetMinutes } from "@/lib/geo/cities";
+import type { RoddenRating } from "@/types/fieldwork";
+
+interface ImportModalProps {
+  open: boolean;
+  onClose: () => void;
+  onImportDrafts: (drafts: ParsedChartDraft[]) => Promise<void>;
+  importingProgress: { done: number; total: number } | null;
+}
+
+type TabMode = "file" | "paste" | "single";
+
+export function ImportModal({
+  open,
+  onClose,
+  onImportDrafts,
+  importingProgress,
+}: ImportModalProps) {
+  const [tab, setTab] = React.useState<TabMode>("file");
+  const [error, setError] = React.useState<string | null>(null);
+  const [tabularPreview, setTabularPreview] = React.useState<TabularPreview | null>(null);
+  const [mapping, setMapping] = React.useState<ColumnMapping | null>(null);
+  const [pasteText, setPasteText] = React.useState("");
+
+  // Single chart form state
+  const [sName, setSName] = React.useState("");
+  const [sDate, setSDate] = React.useState("1990-01-01");
+  const [sTime, setSTime] = React.useState("12:00");
+  const [sUntimed, setSUntimed] = React.useState(false);
+  const [sCity, setSCity] = React.useState("");
+  const [sRodden, setSRodden] = React.useState<RoddenRating>("AA");
+  const [sTags, setSTags] = React.useState("");
+
+  if (!open) return null;
+
+  const handleFile = async (file: File) => {
+    setError(null);
+    setTabularPreview(null);
+    const ext = file.name.split(".").pop()?.toLowerCase() || "";
+
+    try {
+      if (ext === "qck") {
+        const text = await file.text();
+        const drafts = parseQck(text);
+        if (drafts.length === 0) throw new Error("No valid charts found in .qck file.");
+        await onImportDrafts(drafts);
+        onClose();
+      } else if (ext === "aaf") {
+        const text = await file.text();
+        const drafts = parseAaf(text);
+        if (drafts.length === 0) throw new Error("No valid charts found in .aaf file.");
+        await onImportDrafts(drafts);
+        onClose();
+      } else if (ext === "xlsx" || ext === "xls") {
+        const buf = await file.arrayBuffer();
+        const preview = parseExcelBuffer(buf);
+        setTabularPreview(preview);
+        setMapping(preview.suggestedMapping);
+      } else {
+        // Default: CSV / TSV / TXT
+        const text = await file.text();
+        const preview = parseCsvText(text);
+        if (preview.rows.length === 0) throw new Error("No rows found in file.");
+        setTabularPreview(preview);
+        setMapping(preview.suggestedMapping);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to parse file.");
+    }
+  };
+
+  const confirmTabularImport = async () => {
+    if (!tabularPreview || !mapping) return;
+    const drafts = mapTabularRowsToDrafts(tabularPreview.rows, mapping);
+    await onImportDrafts(drafts);
+    setTabularPreview(null);
+    setMapping(null);
+    onClose();
+  };
+
+  const handlePasteImport = async () => {
+    setError(null);
+    const trimmed = pasteText.trim();
+    if (!trimmed) return;
+    if (trimmed.startsWith("#A93:")) {
+      const drafts = parseAaf(trimmed);
+      await onImportDrafts(drafts);
+      setPasteText("");
+      onClose();
+      return;
+    }
+    const preview = parseCsvText(trimmed);
+    if (preview.rows.length === 0) {
+      setError("Could not detect tabular rows. Include a header row (Name, Date, Time, City).");
+      return;
+    }
+    setTabularPreview(preview);
+    setMapping(preview.suggestedMapping);
+    setTab("file");
+  };
+
+  const handleSingleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!sName.trim() || !sDate) return;
+    const cityMatch = sCity.trim() ? resolveCityOffline(sCity.trim()) : null;
+    const utcOffsetMinutes = cityMatch
+      ? getUtcOffsetMinutes(cityMatch.timezone, sDate, sUntimed ? null : sTime)
+      : 0;
+
+    const draft: ParsedChartDraft = {
+      name: sName.trim(),
+      birthDate: sDate,
+      birthTime: sUntimed ? null : sTime,
+      untimed: sUntimed,
+      utcOffsetMinutes,
+      timezone: cityMatch?.timezone,
+      city: cityMatch?.city || sCity.trim() || undefined,
+      country: cityMatch?.country,
+      lat: cityMatch?.lat ?? null,
+      lon: cityMatch?.lng ?? null,
+      roddenRating: sRodden,
+      tags: sTags
+        .split(",")
+        .map((t) => t.trim().toLowerCase())
+        .filter(Boolean),
+      notes: "",
+      customFields: {},
+    };
+    await onImportDrafts([draft]);
+    setSName("");
+    setSCity("");
+    setSTags("");
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/40 backdrop-blur-[1px] p-4">
+      <div className="bg-white rounded-xl shadow-2xl border border-stone-200 w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
+        <div className="px-5 py-3.5 border-b border-stone-200 flex items-center justify-between">
+          <h2 className="font-bold text-stone-900">Import Charts (100% Local)</h2>
+          <button
+            onClick={onClose}
+            className="p-1 text-stone-400 hover:text-stone-800 rounded cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Tabs */}
+        <div className="flex border-b border-stone-200 px-5 bg-stone-50 text-xs font-medium">
+          <button
+            onClick={() => setTab("file")}
+            className={`px-3 py-2.5 border-b-2 flex items-center gap-1.5 cursor-pointer ${
+              tab === "file"
+                ? "border-indigo-600 text-indigo-700"
+                : "border-transparent text-stone-600"
+            }`}
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5" /> File Upload (.qck, .csv, .xlsx, .aaf)
+          </button>
+          <button
+            onClick={() => setTab("paste")}
+            className={`px-3 py-2.5 border-b-2 flex items-center gap-1.5 cursor-pointer ${
+              tab === "paste"
+                ? "border-indigo-600 text-indigo-700"
+                : "border-transparent text-stone-600"
+            }`}
+          >
+            <ClipboardPaste className="w-3.5 h-3.5" /> Paste Table / AAF
+          </button>
+          <button
+            onClick={() => setTab("single")}
+            className={`px-3 py-2.5 border-b-2 flex items-center gap-1.5 cursor-pointer ${
+              tab === "single"
+                ? "border-indigo-600 text-indigo-700"
+                : "border-transparent text-stone-600"
+            }`}
+          >
+            <PlusCircle className="w-3.5 h-3.5" /> Single Chart
+          </button>
+        </div>
+
+        <div className="p-5 overflow-y-auto space-y-4">
+          {importingProgress && (
+            <div className="p-4 rounded-lg bg-indigo-50 border border-indigo-200">
+              <div className="flex justify-between text-xs font-semibold text-indigo-900 mb-1.5">
+                <span>Enriching charts in Web Worker...</span>
+                <span className="tabular-nums">
+                  {importingProgress.done} / {importingProgress.total}
+                </span>
+              </div>
+              <div className="w-full h-2 bg-indigo-200 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-indigo-600 transition-all"
+                  style={{
+                    width: `${Math.round(
+                      (importingProgress.done / Math.max(1, importingProgress.total)) * 100
+                    )}%`,
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
+          {error && (
+            <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-800 text-xs">
+              {error}
+            </div>
+          )}
+
+          {tab === "file" && !tabularPreview && (
+            <>
+              <label className="block border-2 border-dashed border-stone-300 hover:border-indigo-400 rounded-xl p-8 text-center cursor-pointer transition bg-stone-50/60">
+                <Upload className="w-8 h-8 text-indigo-500 mx-auto mb-2" />
+                <div className="text-sm font-semibold text-stone-800">
+                  Drop a .qck, .csv, .xlsx, or .aaf file here
+                </div>
+                <div className="text-xs text-stone-500 mt-1">
+                  Processed entirely in your browser — nothing is ever uploaded
+                </div>
+                <input
+                  type="file"
+                  accept=".qck,.csv,.tsv,.xlsx,.xls,.aaf,.txt"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleFile(f);
+                  }}
+                />
+              </label>
+
+              <div className="p-3 rounded-lg bg-stone-50 border border-stone-200 text-xs text-stone-600 space-y-1">
+                <div className="font-semibold text-stone-800 flex items-center gap-1.5">
+                  <Info className="w-3.5 h-3.5 text-indigo-600" />
+                  Solar Fire &amp; Astro Gold Export Tips
+                </div>
+                <p>
+                  <strong>Solar Fire:</strong> Chart → Open → select charts → Export → Quick*Chart (<code>.qck</code>) or CSV.
+                </p>
+                <p>
+                  <strong>Astro Gold:</strong> Charts → Export / Share → Quick*Chart (<code>.qck</code>) or CSV.
+                </p>
+              </div>
+            </>
+          )}
+
+          {tab === "file" && tabularPreview && mapping && (
+            <div className="space-y-4">
+              <div className="text-xs text-stone-600">
+                Detected <strong>{tabularPreview.rows.length}</strong> rows and{" "}
+                <strong>{tabularPreview.headers.length}</strong> columns. Confirm column mapping
+                (unmapped columns are preserved verbatim):
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+                {(
+                  [
+                    ["name", "Name *"],
+                    ["birthDate", "Birth Date *"],
+                    ["birthTime", "Birth Time"],
+                    ["city", "City"],
+                    ["country", "Country"],
+                    ["utcOffset", "UTC Offset"],
+                    ["lat", "Latitude"],
+                    ["lon", "Longitude"],
+                    ["roddenRating", "Rodden Rating"],
+                    ["tags", "Tags"],
+                    ["notes", "Notes"],
+                  ] as [keyof ColumnMapping, string][]
+                ).map(([field, label]) => (
+                  <div key={field}>
+                    <label className="block text-[11px] font-semibold text-stone-600 mb-0.5">
+                      {label}
+                    </label>
+                    <select
+                      value={mapping[field] || ""}
+                      onChange={(e) =>
+                        setMapping({ ...mapping, [field]: e.target.value || undefined })
+                      }
+                      className="w-full px-2 py-1 border border-stone-200 rounded bg-white text-xs"
+                    >
+                      <option value="">— None —</option>
+                      {tabularPreview.headers.map((h) => (
+                        <option key={h} value={h}>
+                          {h}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ))}
+              </div>
+              <div className="flex justify-end gap-2 pt-2 border-t border-stone-200">
+                <button
+                  onClick={() => {
+                    setTabularPreview(null);
+                    setMapping(null);
+                  }}
+                  className="px-3 py-1.5 text-xs border border-stone-200 rounded-md hover:bg-stone-50 cursor-pointer"
+                >
+                  Back
+                </button>
+                <button
+                  onClick={confirmTabularImport}
+                  className="px-4 py-1.5 text-xs bg-indigo-600 text-white rounded-md hover:bg-indigo-700 font-semibold cursor-pointer"
+                >
+                  Enrich &amp; Import {tabularPreview.rows.length} Charts
+                </button>
+              </div>
+            </div>
+          )}
+
+          {tab === "paste" && (
+            <div className="space-y-3">
+              <textarea
+                rows={8}
+                value={pasteText}
+                onChange={(e) => setPasteText(e.target.value)}
+                placeholder={`Name,Date,Time,City,Tags\nAda Lovelace,1815-12-10,13:00,London,mathematician`}
+                className="w-full p-2.5 text-xs font-mono border border-stone-200 rounded-lg bg-stone-50"
+              />
+              <div className="flex justify-end">
+                <button
+                  onClick={handlePasteImport}
+                  className="px-4 py-1.5 text-xs bg-indigo-600 text-white rounded-md hover:bg-indigo-700 font-semibold cursor-pointer"
+                >
+                  Parse &amp; Preview
+                </button>
+              </div>
+            </div>
+          )}
+
+          {tab === "single" && (
+            <form onSubmit={handleSingleSubmit} className="space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="col-span-2">
+                  <label className="block font-semibold text-stone-600 mb-1">Chart Name *</label>
+                  <input
+                    required
+                    type="text"
+                    value={sName}
+                    onChange={(e) => setSName(e.target.value)}
+                    placeholder="e.g. Client A or Historical Figure"
+                    className="w-full px-2.5 py-1.5 border border-stone-200 rounded-md"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-stone-600 mb-1">Birth Date *</label>
+                  <input
+                    required
+                    type="date"
+                    value={sDate}
+                    onChange={(e) => setSDate(e.target.value)}
+                    className="w-full px-2.5 py-1.5 border border-stone-200 rounded-md"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-stone-600 mb-1">Birth Time</label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="time"
+                      disabled={sUntimed}
+                      value={sTime}
+                      onChange={(e) => setSTime(e.target.value)}
+                      className="flex-1 px-2.5 py-1.5 border border-stone-200 rounded-md disabled:opacity-40"
+                    />
+                    <label className="flex items-center gap-1 text-stone-600 whitespace-nowrap cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={sUntimed}
+                        onChange={(e) => setSUntimed(e.target.checked)}
+                      />
+                      Untimed
+                    </label>
+                  </div>
+                </div>
+                <div>
+                  <label className="block font-semibold text-stone-600 mb-1">City (offline lookup)</label>
+                  <input
+                    type="text"
+                    value={sCity}
+                    onChange={(e) => setSCity(e.target.value)}
+                    placeholder="e.g. Prague, Czechia"
+                    className="w-full px-2.5 py-1.5 border border-stone-200 rounded-md"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-stone-600 mb-1">Rodden Rating</label>
+                  <select
+                    value={sRodden}
+                    onChange={(e) => setSRodden(e.target.value as RoddenRating)}
+                    className="w-full px-2.5 py-1.5 border border-stone-200 rounded-md bg-white"
+                  >
+                    {["AA", "A", "B", "C", "DD", "X", "XX", "Unrated"].map((r) => (
+                      <option key={r} value={r}>
+                        {r}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="col-span-2">
+                  <label className="block font-semibold text-stone-600 mb-1">Tags (comma-separated)</label>
+                  <input
+                    type="text"
+                    value={sTags}
+                    onChange={(e) => setSTags(e.target.value)}
+                    placeholder="e.g. musician, client-burnout"
+                    className="w-full px-2.5 py-1.5 border border-stone-200 rounded-md"
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end pt-2">
+                <button
+                  type="submit"
+                  className="px-4 py-1.5 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 font-semibold cursor-pointer"
+                >
+                  Enrich &amp; Add Chart
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
