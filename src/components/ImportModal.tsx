@@ -4,6 +4,7 @@ import React from "react";
 import { X, Upload, FileSpreadsheet, ClipboardPaste, PlusCircle, Info } from "lucide-react";
 import { parseQck } from "@/lib/importers/qck";
 import { parseAaf } from "@/lib/importers/aaf";
+import { parseSfcht } from "@/lib/importers/sfcht";
 import {
   mapTabularRowsToDrafts,
   parseCsvText,
@@ -32,6 +33,7 @@ export function ImportModal({
 }: ImportModalProps) {
   const [tab, setTab] = React.useState<TabMode>("file");
   const [error, setError] = React.useState<string | null>(null);
+  const [dragging, setDragging] = React.useState(false);
   const [tabularPreview, setTabularPreview] = React.useState<TabularPreview | null>(null);
   const [mapping, setMapping] = React.useState<ColumnMapping | null>(null);
   const [pasteText, setPasteText] = React.useState("");
@@ -49,6 +51,7 @@ export function ImportModal({
     if (!open) return;
     setTab("file");
     setError(null);
+    setDragging(false);
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
@@ -58,37 +61,67 @@ export function ImportModal({
 
   if (!open) return null;
 
-  const handleFile = async (file: File) => {
+  const handleFiles = async (fileList: FileList | File[]) => {
+    const files = Array.from(fileList);
+    if (files.length === 0) return;
+
     setError(null);
     setTabularPreview(null);
-    const ext = file.name.split(".").pop()?.toLowerCase() || "";
 
     try {
-      if (ext === "qck") {
-        const text = await file.text();
-        const drafts = parseQck(text);
-        if (drafts.length === 0) throw new Error("No valid charts found in .qck file.");
-        await onImportDrafts(drafts);
-        onClose();
-      } else if (ext === "aaf") {
-        const text = await file.text();
-        const drafts = parseAaf(text);
-        if (drafts.length === 0) throw new Error("No valid charts found in .aaf file.");
-        await onImportDrafts(drafts);
-        onClose();
-      } else if (ext === "xlsx" || ext === "xls") {
-        const buf = await file.arrayBuffer();
-        const preview = await parseExcelBuffer(buf);
-        setTabularPreview(preview);
-        setMapping(preview.suggestedMapping);
-      } else {
-        // Default: CSV / TSV / TXT
-        const text = await file.text();
-        const preview = parseCsvText(text);
-        if (preview.rows.length === 0) throw new Error("No rows found in file.");
-        setTabularPreview(preview);
-        setMapping(preview.suggestedMapping);
+      // If a single tabular file (.csv/.tsv/.xlsx/.xls), show column mapping preview
+      if (files.length === 1) {
+        const file = files[0];
+        const ext = file.name.split(".").pop()?.toLowerCase() || "";
+        if (ext === "xlsx" || ext === "xls") {
+          const buf = await file.arrayBuffer();
+          const preview = await parseExcelBuffer(buf);
+          if (preview.rows.length === 0) throw new Error("No rows found in spreadsheet.");
+          setTabularPreview(preview);
+          setMapping(preview.suggestedMapping);
+          return;
+        }
+        if (ext === "csv" || ext === "tsv" || ext === "txt") {
+          const text = await file.text();
+          const preview = parseCsvText(text);
+          if (preview.rows.length === 0) throw new Error("No rows found in file.");
+          setTabularPreview(preview);
+          setMapping(preview.suggestedMapping);
+          return;
+        }
       }
+
+      // Direct-parse one or more .SFcht, .qck, .aaf files in a single batch
+      const allDrafts: ParsedChartDraft[] = [];
+      for (const file of files) {
+        const ext = file.name.split(".").pop()?.toLowerCase() || "";
+        if (ext === "sfcht") {
+          const buf = await file.arrayBuffer();
+          const parsed = parseSfcht(buf, file.name);
+          allDrafts.push(...parsed.drafts);
+        } else if (ext === "qck") {
+          const text = await file.text();
+          allDrafts.push(...parseQck(text));
+        } else if (ext === "aaf") {
+          const text = await file.text();
+          allDrafts.push(...parseAaf(text));
+        } else if (ext === "xlsx" || ext === "xls") {
+          const buf = await file.arrayBuffer();
+          const preview = await parseExcelBuffer(buf);
+          allDrafts.push(...mapTabularRowsToDrafts(preview.rows, preview.suggestedMapping));
+        } else {
+          const text = await file.text();
+          const preview = parseCsvText(text);
+          allDrafts.push(...mapTabularRowsToDrafts(preview.rows, preview.suggestedMapping));
+        }
+      }
+
+      if (allDrafts.length === 0) {
+        throw new Error("No valid charts found in the selected file(s).");
+      }
+
+      await onImportDrafts(allDrafts);
+      onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to parse file.");
     }
@@ -181,7 +214,7 @@ export function ImportModal({
                 : "border-transparent text-stone-600"
             }`}
           >
-            <FileSpreadsheet className="w-3.5 h-3.5" /> File Upload (.qck, .csv, .xlsx, .aaf)
+            <FileSpreadsheet className="w-3.5 h-3.5" /> File Upload (.SFcht, .qck, .csv, .xlsx, .aaf)
           </button>
           <button
             onClick={() => setTab("paste")}
@@ -235,35 +268,56 @@ export function ImportModal({
 
           {tab === "file" && !tabularPreview && (
             <>
-              <label className="block border-2 border-dashed border-stone-300 hover:border-indigo-400 rounded-xl p-8 text-center cursor-pointer transition bg-stone-50/60">
+              <label
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragging(true);
+                }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragging(false);
+                  if (e.dataTransfer.files?.length) {
+                    handleFiles(e.dataTransfer.files);
+                  }
+                }}
+                className={`block border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition ${
+                  dragging
+                    ? "border-indigo-500 bg-indigo-50/70"
+                    : "border-stone-300 hover:border-indigo-400 bg-stone-50/60"
+                }`}
+              >
                 <Upload className="w-8 h-8 text-indigo-500 mx-auto mb-2" />
                 <div className="text-sm font-semibold text-stone-800">
-                  Drop a .qck, .csv, .xlsx, or .aaf file here
+                  Drop one or more .SFcht, .qck, .csv, .xlsx, or .aaf files here
                 </div>
                 <div className="text-xs text-stone-500 mt-1">
                   Processed entirely in your browser — nothing is ever uploaded
                 </div>
                 <input
                   type="file"
-                  accept=".qck,.csv,.tsv,.xlsx,.xls,.aaf,.txt"
+                  multiple
+                  accept=".SFcht,.sfcht,.qck,.csv,.tsv,.xlsx,.xls,.aaf,.txt"
                   className="hidden"
                   onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) handleFile(f);
+                    if (e.target.files?.length) {
+                      handleFiles(e.target.files);
+                      e.target.value = "";
+                    }
                   }}
                 />
               </label>
 
-              <div className="p-3 rounded-lg bg-stone-50 border border-stone-200 text-xs text-stone-600 space-y-1">
+              <div className="p-3 rounded-lg bg-stone-50 border border-stone-200 text-xs text-stone-600 space-y-1.5">
                 <div className="font-semibold text-stone-800 flex items-center gap-1.5">
                   <Info className="w-3.5 h-3.5 text-indigo-600" />
-                  Solar Fire &amp; Astro Gold Export Tips
+                  Where to find your native .SFcht chart files (no export needed!)
                 </div>
                 <p>
-                  <strong>Solar Fire:</strong> Chart → Open → select charts → Export → Quick*Chart (<code>.qck</code>) or CSV.
+                  <strong>Astro Gold (macOS):</strong> Open Finder → <strong>iCloud Drive → Astro Gold</strong> (or <strong>Documents → Astro Gold</strong>) and drop one or more <code>.SFcht</code> files directly here.
                 </p>
                 <p>
-                  <strong>Astro Gold:</strong> Charts → Export / Share → Quick*Chart (<code>.qck</code>) or CSV.
+                  <strong>Solar Fire (Windows):</strong> Open <code>Documents\Solar Fire User Files\Charts\</code> and drop any <code>.SFcht</code> file directly here (or use <code>.qck</code> / CSV).
                 </p>
               </div>
             </>

@@ -4,6 +4,7 @@ import { enrichChart } from "./ephemeris";
 import { parseQck } from "../importers/qck";
 import { parseAaf } from "../importers/aaf";
 import { parseCsvText, mapTabularRowsToDrafts } from "../importers/tabular";
+import { parseSfcht } from "../importers/sfcht";
 import { lonToSign } from "./constants";
 
 test("enrichChart computes Albert Einstein natal conditions accurately", () => {
@@ -55,3 +56,111 @@ Ada Lovelace,1815-12-10,13:00,London,Mathematician`;
   assert.equal(drafts.length, 1);
   assert.equal(drafts[0].customFields.Profession, "Mathematician");
 });
+
+test("parseSfcht parses Solar Fire / Astro Gold binary .SFcht with sign flip, sub-charts, and notes", () => {
+  const enc = new TextEncoder();
+  const writeStr = (arr: Uint8Array, offset: number, text: string, len: number) => {
+    const b = enc.encode(text);
+    arr.set(b.subarray(0, len), offset);
+  };
+
+  // Build valid 2-record .SFcht binary buffer:
+  // Record 1: Prague (East +14.43 -> stored as -14.43 in SF, UTC+1 -> stored as -1.0 in SF) with 1 sub-chart + main notes
+  // Record 2: New York (West -74.0 -> stored as +74.0 in SF, UTC-5 -> stored as +5.0 in SF) with no sub-charts
+  const subNotesBytes = enc.encode("Graduation event");
+  const mainNotes1Bytes = enc.encode("Mercury Rx research case");
+  const mainNotes2Bytes = enc.encode("");
+
+  const totalSize =
+    86 +
+    (296 + 115 + 4 + subNotesBytes.length + 4 + mainNotes1Bytes.length) +
+    (296 + 4 + mainNotes2Bytes.length);
+
+  const buf = new ArrayBuffer(totalSize);
+  const bytes = new Uint8Array(buf);
+  const view = new DataView(buf);
+
+  // Header
+  view.setUint16(0, 3, true);
+  writeStr(bytes, 2, "Astro Gold Clients", 80);
+  view.setUint16(82, 2, true);
+
+  // Record 1
+  let p = 86;
+  view.setUint16(p, 0x0101, true);
+  writeStr(bytes, p + 2, "Jan Novák", 50);
+  writeStr(bytes, p + 52, "Prague", 20);
+  writeStr(bytes, p + 72, "Czechia", 20);
+  view.setFloat32(p + 92, -14.4378, true); // SF +West => East is negative
+  view.setFloat32(p + 96, 50.0755, true);
+  view.setInt16(p + 100, 1988, true);
+  bytes[p + 102] = 4;
+  bytes[p + 103] = 22;
+  bytes[p + 104] = 9;
+  bytes[p + 105] = 15;
+  bytes[p + 106] = 0;
+  view.setFloat32(p + 107, -2.0, true); // CEST = UTC+2 => SF stores -2.0
+  writeStr(bytes, p + 111, "CEST", 5);
+  bytes[p + 116] = 0;
+  bytes[p + 117] = 1; // Male
+  writeStr(bytes, p + 118, "AA - Birth Certificate", 32);
+  bytes[p + 151] = 5; // Placidus
+  view.setUint32(p + 292, 1, true); // 1 sub-chart
+  p += 296;
+
+  // Sub-chart 1
+  writeStr(bytes, p, "Graduation", 50);
+  p += 115;
+  view.setUint32(p, subNotesBytes.length, true);
+  bytes.set(subNotesBytes, p + 4);
+  p += 4 + subNotesBytes.length;
+
+  // Main notes 1
+  view.setUint32(p, mainNotes1Bytes.length, true);
+  bytes.set(mainNotes1Bytes, p + 4);
+  p += 4 + mainNotes1Bytes.length;
+
+  // Record 2
+  view.setUint16(p, 0x0101, true);
+  writeStr(bytes, p + 2, "Jane Doe", 50);
+  writeStr(bytes, p + 52, "New York", 20);
+  writeStr(bytes, p + 72, "NY, USA", 20);
+  view.setFloat32(p + 92, 74.006, true); // SF +West => West is positive
+  view.setFloat32(p + 96, 40.7128, true);
+  view.setInt16(p + 100, 1995, true);
+  bytes[p + 102] = 11;
+  bytes[p + 103] = 3;
+  bytes[p + 104] = 18;
+  bytes[p + 105] = 45;
+  bytes[p + 106] = 0;
+  view.setFloat32(p + 107, 5.0, true); // EST = UTC-5 => SF stores +5.0
+  writeStr(bytes, p + 111, "EST", 5);
+  writeStr(bytes, p + 118, "A", 32);
+  view.setUint32(p + 292, 0, true);
+  p += 296;
+  view.setUint32(p, 0, true);
+
+  const res = parseSfcht(buf, "Klienti.SFcht");
+  assert.equal(res.version, 3);
+  assert.equal(res.description, "Astro Gold Clients");
+  assert.equal(res.drafts.length, 2);
+
+  const c1 = res.drafts[0];
+  assert.equal(c1.name, "Jan Novák");
+  assert.equal(c1.birthDate, "1988-04-22");
+  assert.equal(c1.birthTime, "09:15");
+  assert.equal(c1.utcOffsetMinutes, 120);
+  assert.ok(Math.abs((c1.lon ?? 0) - 14.4378) < 0.001);
+  assert.ok(Math.abs((c1.lat ?? 0) - 50.0755) < 0.001);
+  assert.equal(c1.roddenRating, "AA");
+  assert.equal(c1.notes, "Mercury Rx research case");
+  assert.equal(c1.customFields.SF_Life_Events, "1");
+  assert.deepEqual(c1.tags, ["klienti"]);
+
+  const c2 = res.drafts[1];
+  assert.equal(c2.name, "Jane Doe");
+  assert.equal(c2.utcOffsetMinutes, -300);
+  assert.ok(Math.abs((c2.lon ?? 0) - -74.006) < 0.001);
+  assert.equal(c2.roddenRating, "A");
+});
+

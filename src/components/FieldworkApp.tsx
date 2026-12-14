@@ -494,10 +494,10 @@ export function FieldworkApp() {
                     Welcome to Fieldwork
                   </h1>
                   <p className="text-sm text-stone-600">
-                    Drop a <code>.qck</code> (Solar Fire / Astro Gold), <code>.csv</code>,{" "}
-                    <code>.xlsx</code>, or <code>.aaf</code> file to auto-enrich every chart with
-                    retrogrades, stations, eclipses, prenatal lunations, and OOB planets—100% in
-                    your browser.
+                    Drop native <code>.SFcht</code> (Astro Gold / Solar Fire), <code>.qck</code>,{" "}
+                    <code>.csv</code>, <code>.xlsx</code>, or <code>.aaf</code> files to
+                    auto-enrich every chart with retrogrades, stations, eclipses, prenatal
+                    lunations, and OOB planets—100% in your browser.
                   </p>
                   <div className="flex items-center justify-center gap-2.5 pt-2">
                     <button
