@@ -224,5 +224,96 @@ test("PLE and Prenatal Syzygy share exact longitude on same lunation, plus Rodde
   assert.equal(isBoilerplateCustomField("SF_Source", "   "), true);
 });
 
+test("angle audit: timed angles participate in eclipse, nodal, and 29° filters while 12:00/00:00 placeholders are excluded", async () => {
+  const { hasReliableAngles, getEffectiveEclipseContacts } = await import("./chartHelpers");
+  const { filterCharts } = await import("../filters/filterCharts");
+  const { DEFAULT_FILTER_STATE } = await import("../../types/fieldwork");
+
+  const baseEnrichment = enrichChart({
+    birthDate: "1990-06-15",
+    birthTime: "10:15",
+    untimed: false,
+    utcOffsetMinutes: 0,
+    lat: 51.5,
+    lon: 0,
+  });
+
+  // Construct synthetic angles: ASC at 29.5° Aries (anaretic) & conjunct True NN
+  const nn = baseEnrichment.trueNorthNodeLon ?? baseEnrichment.northNodeLon;
+  const customEnrichment = {
+    ...baseEnrichment,
+    angles: {
+      asc: 29.5,
+      dc: 209.5,
+      mc: nn,
+      ic: (nn + 180) % 360,
+      placidusCusps: baseEnrichment.angles?.placidusCusps ?? [],
+    },
+    pseContacts: [{ target: "ASC", aspect: "opposition" as const, orb: 1.2 }],
+    pleContacts: [],
+  };
+
+  // Clear any planet anaretic/nodal hits so we isolate angle matching
+  for (const id of Object.keys(customEnrichment.planets) as (keyof typeof customEnrichment.planets)[]) {
+    customEnrichment.planets[id] = {
+      ...customEnrichment.planets[id],
+      lon: (nn + 45) % 360, // neither 29° nor conjunct/square nodes
+      anaretic: false,
+    };
+  }
+
+  const timedChart = {
+    id: "timed",
+    collectionId: "c1",
+    name: "Timed Subject",
+    birthDate: "1990-06-15",
+    birthTime: "10:15",
+    untimed: false,
+    utcOffsetMinutes: 0,
+    lat: 51.5,
+    lon: 0,
+    roddenRating: "AA" as const,
+    tags: [],
+    notes: "",
+    customFields: {},
+    enrichment: customEnrichment,
+    createdAt: 0,
+    updatedAt: 0,
+  };
+
+  const noonPlaceholder = {
+    ...timedChart,
+    id: "noon",
+    name: "Noon Placeholder",
+    birthTime: "12:00",
+    timeVerified: false,
+  };
+
+  assert.equal(hasReliableAngles(timedChart), true);
+  assert.equal(hasReliableAngles(noonPlaceholder), false);
+
+  const timedPse = getEffectiveEclipseContacts(timedChart, "solar");
+  assert.equal(timedPse.length, 1);
+  assert.equal(timedPse[0].target, "DSC");
+  assert.equal(timedPse[0].aspect, "conjunction");
+  assert.equal(getEffectiveEclipseContacts(noonPlaceholder, "solar").length, 0);
+
+  const charts = [timedChart, noonPlaceholder];
+
+  assert.deepEqual(
+    filterCharts(charts, { ...DEFAULT_FILTER_STATE, hasAnaretic: true }).map((c) => c.id),
+    ["timed"]
+  );
+  assert.deepEqual(
+    filterCharts(charts, { ...DEFAULT_FILTER_STATE, hasConjunctNorthNode: true }, "tropical", "true").map((c) => c.id),
+    ["timed"]
+  );
+  assert.deepEqual(
+    filterCharts(charts, { ...DEFAULT_FILTER_STATE, prenatalEclipseContact: "solar" }).map((c) => c.id),
+    ["timed"]
+  );
+});
+
+
 
 

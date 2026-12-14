@@ -51,6 +51,7 @@ import {
   formatDisplayName,
   getActiveNorthNodeLon,
   getLastNameSortKey,
+  hasReliableAngles,
   isSuspectedUntimed,
   isTimeUncertain,
 } from "@/lib/astro/chartHelpers";
@@ -1047,7 +1048,7 @@ export function FieldworkApp() {
                                 "—"
                               )
                             ) : extraCol === "asc" ? (
-                              e.angles && !c.untimed ? (
+                              hasReliableAngles(c) && e.angles ? (
                                 formatDegree(
                                   applyZodiac(e.angles.asc, zodiacMode, e.lahiriAyanamsha),
                                   true
@@ -1056,7 +1057,7 @@ export function FieldworkApp() {
                                 "—"
                               )
                             ) : extraCol === "mc" ? (
-                              e.angles && !c.untimed ? (
+                              hasReliableAngles(c) && e.angles ? (
                                 formatDegree(
                                   applyZodiac(e.angles.mc, zodiacMode, e.lahiriAyanamsha),
                                   true

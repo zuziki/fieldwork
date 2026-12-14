@@ -241,18 +241,18 @@ function findEclipseContacts(
   }
 
   if (angles) {
-    const anglePoints: [string, number][] = [
-      ["ASC", angles.asc],
-      ["MC", angles.mc],
+    const anglePoints: [string, string, number][] = [
+      ["ASC", "DSC", angles.asc],
+      ["MC", "IC", angles.mc],
     ];
-    for (const [label, lon] of anglePoints) {
+    for (const [label, oppLabel, lon] of anglePoints) {
       const dist = angularDistance(eclipse.lon, lon);
       if (dist <= orbDeg) {
         contacts.push({ target: label, aspect: "conjunction", orb: Number(dist.toFixed(2)) });
       } else if (Math.abs(180 - dist) <= orbDeg) {
         contacts.push({
-          target: label,
-          aspect: "opposition",
+          target: oppLabel,
+          aspect: "conjunction",
           orb: Number(Math.abs(180 - dist).toFixed(2)),
         });
       }

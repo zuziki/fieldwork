@@ -12,8 +12,11 @@ import {
 } from "@/lib/astro/constants";
 import {
   getActiveNorthNodeLon,
+  getEffectiveEclipseContacts,
   getEffectiveRoddenRating,
   getNodalContact,
+  hasReliableAngles,
+  isAnareticLon,
   isSuspectedUntimed,
 } from "@/lib/astro/chartHelpers";
 
@@ -128,14 +131,18 @@ export function filterCharts(
       if (d === null || Math.abs(d) > f.eclipseWindowDays) return false;
     }
 
-    if (eclipseContactMode === "solar" && e.pseContacts.length === 0) return false;
-    if (eclipseContactMode === "lunar" && e.pleContacts.length === 0) return false;
-    if (
-      eclipseContactMode === "either" &&
-      e.pseContacts.length === 0 &&
-      e.pleContacts.length === 0
-    ) {
-      return false;
+    if (eclipseContactMode !== "off") {
+      const pseHits = getEffectiveEclipseContacts(c, "solar");
+      const pleHits = getEffectiveEclipseContacts(c, "lunar");
+      if (eclipseContactMode === "solar" && pseHits.length === 0) return false;
+      if (eclipseContactMode === "lunar" && pleHits.length === 0) return false;
+      if (
+        eclipseContactMode === "either" &&
+        pseHits.length === 0 &&
+        pleHits.length === 0
+      ) {
+        return false;
+      }
     }
 
     // 9. Lunar phase & Prenatal Syzygy
@@ -172,30 +179,45 @@ export function filterCharts(
       if (!f.moonSigns.includes(moonSign)) return false;
     }
 
-    // 12. Structural signatures & Lunar Nodes (evaluated dynamically for Mean/True & orb)
+    // 12. Structural signatures & Lunar Nodes (planets + reliable timed angles)
+    const reliableAngles = hasReliableAngles(c) ? e.angles : null;
+
     if (f.hasStellium && e.stelliumSigns.length === 0) return false;
     if (f.hasElementVoid && e.elementVoids.length === 0) return false;
-    if (f.hasAnaretic && !ALL_PLANETS.some((p) => e.planets[p].anaretic)) {
-      return false;
+    if (f.hasAnaretic) {
+      const planetAnaretic = ALL_PLANETS.some((p) =>
+        isAnareticLon(applyZodiac(e.planets[p].lon, zodiacMode, e.lahiriAyanamsha))
+      );
+      const angleAnaretic =
+        reliableAngles !== null &&
+        (isAnareticLon(applyZodiac(reliableAngles.asc, zodiacMode, e.lahiriAyanamsha)) ||
+          isAnareticLon(applyZodiac(reliableAngles.mc, zodiacMode, e.lahiriAyanamsha)));
+      if (!planetAnaretic && !angleAnaretic) return false;
     }
     if (f.hasBending || f.hasConjunctNorthNode || f.hasConjunctSouthNode) {
       const activeNN = getActiveNorthNodeLon(e, nodeMode);
       const orb = f.nodalOrb ?? 5;
+      const pointsToCheck = [
+        ...ALL_PLANETS.map((p) => e.planets[p].lon),
+        ...(reliableAngles
+          ? [reliableAngles.asc, reliableAngles.dc, reliableAngles.mc, reliableAngles.ic]
+          : []),
+      ];
       if (
         f.hasBending &&
-        !ALL_PLANETS.some((p) => getNodalContact(e.planets[p].lon, activeNN, orb) === "bending")
+        !pointsToCheck.some((lon) => getNodalContact(lon, activeNN, orb) === "bending")
       ) {
         return false;
       }
       if (
         f.hasConjunctNorthNode &&
-        !ALL_PLANETS.some((p) => getNodalContact(e.planets[p].lon, activeNN, orb) === "NN")
+        !pointsToCheck.some((lon) => getNodalContact(lon, activeNN, orb) === "NN")
       ) {
         return false;
       }
       if (
         f.hasConjunctSouthNode &&
-        !ALL_PLANETS.some((p) => getNodalContact(e.planets[p].lon, activeNN, orb) === "SN")
+        !pointsToCheck.some((lon) => getNodalContact(lon, activeNN, orb) === "SN")
       ) {
         return false;
       }

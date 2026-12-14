@@ -348,7 +348,7 @@ export function FilterSidebar({
 
         {/* Eclipses & Prenatal Lunations */}
         <FilterSection
-          title="Eclipses & Prenatal"
+          title="Eclipses & Prenatal Lunations"
           defaultOpen={true}
           hasActive={
             filters.eclipseWindowDays !== null ||
@@ -356,25 +356,33 @@ export function FilterSidebar({
             filters.prenatalSyzygyType !== "any"
           }
         >
-          <div className="flex flex-wrap gap-1 mb-2.5">
-            {[null, 3, 7, 14, 18].map((days) => (
-              <button
-                key={String(days)}
-                onClick={() => set("eclipseWindowDays", days)}
-                className={`px-2 py-1 rounded text-xs border cursor-pointer ${
-                  filters.eclipseWindowDays === days
-                    ? "badge-eclipse font-semibold"
-                    : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
-                }`}
-              >
-                {days === null ? "Any" : `±${days}d`}
-              </button>
-            ))}
+          <div className="mb-2.5 space-y-1">
+            <div className="text-[11px] text-[var(--text-muted)]">
+              Born near an eclipse:
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {[null, 3, 7, 14, 18].map((days) => (
+                <button
+                  key={String(days)}
+                  onClick={() => set("eclipseWindowDays", days)}
+                  className={`px-2 py-1 rounded text-xs border cursor-pointer ${
+                    filters.eclipseWindowDays === days
+                      ? "badge-eclipse font-semibold"
+                      : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+                  }`}
+                >
+                  {days === null ? "Any" : `±${days}d`}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="mb-2.5 space-y-1">
-            <div className="text-[11px] text-[var(--text-muted)]">
-              Prenatal Eclipse hits natal planet/angle:
+            <div
+              className="text-[11px] text-[var(--text-muted)]"
+              title="Checks natal planets plus ASC, DSC, MC, and IC on timed charts (≤3° orb)"
+            >
+              Prenatal eclipse hits natal chart (±3°):
             </div>
             <div className="flex gap-1 text-xs">
               {(
@@ -403,11 +411,11 @@ export function FilterSidebar({
                   }`}
                   title={
                     val === "either"
-                      ? "Prenatal Solar OR Lunar Eclipse conjunct/opposite natal planet or angle (≤3°)"
+                      ? "Prenatal Solar or Lunar Eclipse conjunct/opposite natal planet or angle (≤3°)"
                       : val === "solar"
-                      ? "Prenatal Solar Eclipse (PSE) contact (≤3°)"
+                      ? "Prenatal Solar Eclipse (conjunct/opposite natal planet or angle, ≤3°)"
                       : val === "lunar"
-                      ? "Prenatal Lunar Eclipse (PLE) contact (≤3°)"
+                      ? "Prenatal Lunar Eclipse (conjunct/opposite natal planet or angle, ≤3°)"
                       : "Do not filter by prenatal eclipse contacts"
                   }
                 >
@@ -417,21 +425,35 @@ export function FilterSidebar({
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 text-xs">
-            <span className="text-[var(--text-muted)]">Syzygy (SAN):</span>
-            {(["any", "NM", "FM"] as const).map((t) => (
-              <button
-                key={t}
-                onClick={() => set("prenatalSyzygyType", t)}
-                className={`px-2 py-0.5 rounded border cursor-pointer ${
-                  filters.prenatalSyzygyType === t
-                    ? "badge-nodal font-semibold"
-                    : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)]"
-                }`}
-              >
-                {t === "any" ? "All" : t === "NM" ? "New" : "Full"}
-              </button>
-            ))}
+          <div className="space-y-1">
+            <div
+              className="text-[11px] text-[var(--text-muted)] cursor-help"
+              title="SAN = Syzygia Ante Nativitatem — the last New Moon or Full Moon before birth"
+            >
+              Prenatal lunation (SAN):
+            </div>
+            <div className="flex gap-1 text-xs">
+              {(["any", "NM", "FM"] as const).map((t) => (
+                <button
+                  key={t}
+                  onClick={() => set("prenatalSyzygyType", t)}
+                  className={`flex-1 py-0.5 rounded border cursor-pointer ${
+                    filters.prenatalSyzygyType === t
+                      ? "badge-nodal font-semibold"
+                      : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+                  }`}
+                  title={
+                    t === "NM"
+                      ? "Conjunctional SAN — last lunation before birth was a New Moon"
+                      : t === "FM"
+                      ? "Preventional SAN — last lunation before birth was a Full Moon"
+                      : "Show all prenatal lunations"
+                  }
+                >
+                  {t === "any" ? "All" : t === "NM" ? "New Moon" : "Full Moon"}
+                </button>
+              ))}
+            </div>
           </div>
         </FilterSection>
 
@@ -487,32 +509,41 @@ export function FilterSidebar({
           </div>
 
           <div className="space-y-1.5 text-xs text-[var(--text-secondary)]">
-            <label className="flex items-center gap-2 cursor-pointer">
+            <label
+              className="flex items-center gap-2 cursor-pointer"
+              title="Matches any planet, or ASC/DSC/MC/IC on timed charts, conjunct North Node"
+            >
               <input
                 type="checkbox"
                 checked={filters.hasConjunctNorthNode}
                 onChange={(e) => set("hasConjunctNorthNode", e.target.checked)}
                 className="rounded accent-[#3d4a63] dark:accent-[#8ea2c4]"
               />
-              Planet Conjunct North Node (☌ ☊)
+              Planet / Angle Conjunct NN (☌ ☊)
             </label>
-            <label className="flex items-center gap-2 cursor-pointer">
+            <label
+              className="flex items-center gap-2 cursor-pointer"
+              title="Matches any planet, or ASC/DSC/MC/IC on timed charts, conjunct South Node"
+            >
               <input
                 type="checkbox"
                 checked={filters.hasConjunctSouthNode}
                 onChange={(e) => set("hasConjunctSouthNode", e.target.checked)}
                 className="rounded accent-[#3d4a63] dark:accent-[#8ea2c4]"
               />
-              Planet Conjunct South Node (☌ ☋)
+              Planet / Angle Conjunct SN (☌ ☋)
             </label>
-            <label className="flex items-center gap-2 cursor-pointer">
+            <label
+              className="flex items-center gap-2 cursor-pointer"
+              title="Matches any planet, or ASC/DSC/MC/IC on timed charts, square the Lunar Nodes"
+            >
               <input
                 type="checkbox"
                 checked={filters.hasBending}
                 onChange={(e) => set("hasBending", e.target.checked)}
                 className="rounded accent-[#3d4a63] dark:accent-[#8ea2c4]"
               />
-              Planet at the Bendings (□ Nodes)
+              Planet / Angle at Bendings (□ ☊)
             </label>
           </div>
         </FilterSection>
@@ -668,14 +699,17 @@ export function FilterSidebar({
               />
               Has Element Void
             </label>
-            <label className="flex items-center gap-2 cursor-pointer">
+            <label
+              className="flex items-center gap-2 cursor-pointer"
+              title="Any planet, or Ascendant / Midheaven on timed charts, at 29° of a sign"
+            >
               <input
                 type="checkbox"
                 checked={filters.hasAnaretic}
                 onChange={(e) => set("hasAnaretic", e.target.checked)}
                 className="rounded accent-[#3d4a63] dark:accent-[#8ea2c4]"
               />
-              Anaretic Planet (29°)
+              Anaretic Degree (29°)
             </label>
           </div>
         </FilterSection>

@@ -13,9 +13,12 @@ import {
 import {
   getActiveNorthNodeLon,
   getConsistentEclipseLon,
+  getEffectiveEclipseContacts,
   getEffectiveRoddenRating,
   getMoon24hSpan,
   getNodalContact,
+  hasReliableAngles,
+  isAnareticLon,
   isBoilerplateCustomField,
   isSuspectedUntimed,
   isTimeUncertain,
@@ -76,8 +79,12 @@ export function ChartDossierDrawer({
   const ayan = e.lahiriAyanamsha;
   const suspectedUntimed = isSuspectedUntimed(chart);
   const timeUncertain = isTimeUncertain(chart);
+  const reliableAngles = hasReliableAngles(chart) ? e.angles : null;
   const activeNN = getActiveNorthNodeLon(e, nodeMode);
   const activeSN = normalizeDeg(activeNN + 180);
+
+  const effectivePseContacts = getEffectiveEclipseContacts(chart, "solar");
+  const effectivePleContacts = getEffectiveEclipseContacts(chart, "lunar");
 
   const nearbyStations = RETROGRADE_PLANETS.map((p) => ({
     planet: p,
@@ -92,17 +99,54 @@ export function ChartDossierDrawer({
         Math.abs(a.snap.daysToStation!) - Math.abs(b.snap.daysToStation!)
     );
 
-  // Nodal & degree highlights (evaluated with active Mean/True node & orb)
-  const anareticPlanets = ALL_PLANETS.filter((id) => e.planets[id].anaretic);
+  // Nodal & degree highlights (planets + reliable timed angles)
+  const anareticPlanets = ALL_PLANETS.filter((id) =>
+    isAnareticLon(applyZodiac(e.planets[id].lon, zodiacMode, ayan))
+  );
+  const anareticAngles: ("ASC" | "MC")[] = reliableAngles
+    ? (
+        [
+          ["ASC", reliableAngles.asc],
+          ["MC", reliableAngles.mc],
+        ] as const
+      )
+        .filter(([, lon]) => isAnareticLon(applyZodiac(lon, zodiacMode, ayan)))
+        .map(([label]) => label)
+    : [];
+
+  const angleEntries: { label: "ASC" | "DSC" | "MC" | "IC"; lon: number }[] = reliableAngles
+    ? [
+        { label: "ASC", lon: reliableAngles.asc },
+        { label: "DSC", lon: reliableAngles.dc },
+        { label: "MC", lon: reliableAngles.mc },
+        { label: "IC", lon: reliableAngles.ic },
+      ]
+    : [];
+
   const nnPlanets = ALL_PLANETS.filter(
     (id) => getNodalContact(e.planets[id].lon, activeNN, nodalOrb) === "NN"
   );
+  const nnAngles = angleEntries
+    .filter((a) => getNodalContact(a.lon, activeNN, nodalOrb) === "NN")
+    .map((a) => a.label);
+
   const snPlanets = ALL_PLANETS.filter(
     (id) => getNodalContact(e.planets[id].lon, activeNN, nodalOrb) === "SN"
   );
+  const snAngles = angleEntries
+    .filter((a) => getNodalContact(a.lon, activeNN, nodalOrb) === "SN")
+    .map((a) => a.label);
+
   const bendingPlanets = ALL_PLANETS.filter(
     (id) => getNodalContact(e.planets[id].lon, activeNN, nodalOrb) === "bending"
   );
+  const bendingAngles = angleEntries
+    .filter(
+      (a) =>
+        (a.label === "ASC" || a.label === "MC") &&
+        getNodalContact(a.lon, activeNN, nodalOrb) === "bending"
+    )
+    .map((a) => (a.label === "ASC" ? "ASC/DSC" : "MC/IC"));
 
   const addTag = () => {
     const clean = tagInput.trim().toLowerCase();
@@ -316,7 +360,7 @@ export function ChartDossierDrawer({
                             <PlanetGlyph planet={id} className="w-3.5 h-3.5" />
                             <span>{id}</span>
                           </span>
-                          {p.wholeSignHouse && (
+                          {reliableAngles && p.wholeSignHouse && (
                             <span className="ml-1.5 text-[10px] text-[var(--text-muted)]">
                               H{p.wholeSignHouse}
                             </span>
@@ -327,7 +371,7 @@ export function ChartDossierDrawer({
                             {isImpreciseMoon ? "~" : ""}
                             {formatDegree(pos)}
                           </span>
-                          {p.anaretic && (
+                          {isAnareticLon(pos) && (
                             <span
                               className="ml-1 px-1 py-0.5 rounded bg-[var(--bg-hover)] text-[var(--text-secondary)] border border-[var(--border-hairline)] font-sans font-semibold text-[9px]"
                               title="Anaretic degree (29°)"
@@ -421,6 +465,108 @@ export function ChartDossierDrawer({
                       </tr>
                     );
                   })}
+                  {reliableAngles &&
+                    (
+                      [
+                        {
+                          key: "ASC" as const,
+                          name: "Ascendant",
+                          oppKey: "DSC" as const,
+                          lon: reliableAngles.asc,
+                          oppLon: reliableAngles.dc,
+                        },
+                        {
+                          key: "MC" as const,
+                          name: "Midheaven",
+                          oppKey: "IC" as const,
+                          lon: reliableAngles.mc,
+                          oppLon: reliableAngles.ic,
+                        },
+                      ] as const
+                    ).map((ang) => {
+                      const pos = applyZodiac(ang.lon, zodiacMode, ayan);
+                      const oppPos = applyZodiac(ang.oppLon, zodiacMode, ayan);
+                      const anaretic = isAnareticLon(pos);
+                      const nodal = getNodalContact(ang.lon, activeNN, nodalOrb);
+                      const pseHit = effectivePseContacts.find(
+                        (ct) => ct.target === ang.key || ct.target === ang.oppKey
+                      );
+                      const pleHit = effectivePleContacts.find(
+                        (ct) => ct.target === ang.key || ct.target === ang.oppKey
+                      );
+                      return (
+                        <tr
+                          key={ang.key}
+                          className="bg-[var(--bg-subtle)]/40 hover:bg-[var(--bg-canvas)]"
+                        >
+                          <td className="py-1.5 px-2.5 font-medium text-[var(--text-primary)]">
+                            <span className="inline-flex items-center gap-1.5">
+                              <span className="text-[10px] font-mono font-bold text-[var(--text-muted)] w-6">
+                                {ang.key}
+                              </span>
+                              <span>{ang.name}</span>
+                            </span>
+                          </td>
+                          <td className="py-1.5 px-2.5 font-mono text-[var(--text-primary)]">
+                            <span>{formatDegree(pos)}</span>
+                            {anaretic && (
+                              <span
+                                className="ml-1 px-1 py-0.5 rounded bg-[var(--bg-hover)] text-[var(--text-secondary)] border border-[var(--border-hairline)] font-sans font-semibold text-[9px]"
+                                title="Anaretic degree (29°)"
+                              >
+                                29°
+                              </span>
+                            )}
+                            {nodal === "NN" && (
+                              <span
+                                className="ml-1 px-1 py-0.5 rounded badge-nodal font-sans font-semibold text-[9px]"
+                                title={`${ang.key} conjunct ${nodeMode === "true" ? "True" : "Mean"} North Node (within ±${nodalOrb}°)`}
+                              >
+                                ☌☊
+                              </span>
+                            )}
+                            {nodal === "SN" && (
+                              <span
+                                className="ml-1 px-1 py-0.5 rounded badge-nodal font-sans font-semibold text-[9px]"
+                                title={`${ang.key} conjunct ${nodeMode === "true" ? "True" : "Mean"} South Node (within ±${nodalOrb}°)`}
+                              >
+                                ☌☋
+                              </span>
+                            )}
+                            {nodal === "bending" && (
+                              <span
+                                className="ml-1 px-1 py-0.5 rounded badge-eclipse font-sans font-semibold text-[9px]"
+                                title={`${ang.key}/${ang.oppKey} at the Bendings (Square ${nodeMode === "true" ? "True" : "Mean"} Nodes within ±${nodalOrb}°)`}
+                              >
+                                □☊
+                              </span>
+                            )}
+                            {pseHit && (
+                              <span
+                                className="ml-1 px-1 py-0.5 rounded badge-eclipse font-sans font-semibold text-[9px]"
+                                title={`Prenatal Solar Eclipse ☌ ${pseHit.target} (${pseHit.orb}°)`}
+                              >
+                                PSE
+                              </span>
+                            )}
+                            {pleHit && (
+                              <span
+                                className="ml-1 px-1 py-0.5 rounded badge-eclipse font-sans font-semibold text-[9px]"
+                                title={`Prenatal Lunar Eclipse ☌ ${pleHit.target} (${pleHit.orb}°)`}
+                              >
+                                PLE
+                              </span>
+                            )}
+                          </td>
+                          <td
+                            className="py-1.5 px-2.5 text-[var(--text-muted)] font-mono text-[11px]"
+                            colSpan={3}
+                          >
+                            {ang.oppKey} {formatDegree(oppPos)}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   <tr className="bg-[var(--bg-subtle)]/70 text-[var(--text-secondary)]">
                     <td className="py-1.5 px-2.5 font-medium">☊ North Node</td>
                     <td className="py-1.5 px-2.5 font-mono">
@@ -475,9 +621,13 @@ export function ChartDossierDrawer({
 
             {(e.stelliumSigns.length > 0 ||
               anareticPlanets.length > 0 ||
+              anareticAngles.length > 0 ||
               nnPlanets.length > 0 ||
+              nnAngles.length > 0 ||
               snPlanets.length > 0 ||
-              bendingPlanets.length > 0) && (
+              snAngles.length > 0 ||
+              bendingPlanets.length > 0 ||
+              bendingAngles.length > 0) && (
               <div className="flex flex-wrap gap-1.5 pt-1 border-t border-[var(--border-hairline)]">
                 {e.stelliumSigns.map((sign) => (
                   <span
@@ -487,15 +637,20 @@ export function ChartDossierDrawer({
                     Stellium in {sign}
                   </span>
                 ))}
-                {anareticPlanets.length > 0 && (
-                  <span className="px-2 py-0.5 rounded bg-[var(--bg-hover)] text-[var(--text-primary)] font-medium inline-flex items-center gap-1">
+                {(anareticPlanets.length > 0 || anareticAngles.length > 0) && (
+                  <span className="px-2 py-0.5 rounded bg-[var(--bg-hover)] text-[var(--text-primary)] font-medium inline-flex items-center gap-1 flex-wrap">
                     <span>29° Anaretic:</span>
                     {anareticPlanets.map((p) => (
                       <PlanetGlyph key={p} planet={p} className="w-3.5 h-3.5" />
                     ))}
+                    {anareticAngles.map((a) => (
+                      <span key={a} className="font-mono text-[11px] font-semibold">
+                        {a}
+                      </span>
+                    ))}
                   </span>
                 )}
-                {nnPlanets.length > 0 && (
+                {(nnPlanets.length > 0 || nnAngles.length > 0) && (
                   <span className="px-2 py-0.5 rounded badge-nodal font-medium inline-flex items-center gap-1 flex-wrap">
                     <span>☌ ☊ North Node:</span>
                     {nnPlanets.map((p, idx) => (
@@ -503,13 +658,19 @@ export function ChartDossierDrawer({
                         <PlanetGlyph planet={p} className="w-3.5 h-3.5" />
                         <span>
                           {p}
-                          {idx < nnPlanets.length - 1 ? "," : ""}
+                          {idx < nnPlanets.length - 1 || nnAngles.length > 0 ? "," : ""}
                         </span>
+                      </span>
+                    ))}
+                    {nnAngles.map((a, idx) => (
+                      <span key={a} className="font-mono font-semibold">
+                        {a}
+                        {idx < nnAngles.length - 1 ? "," : ""}
                       </span>
                     ))}
                   </span>
                 )}
-                {snPlanets.length > 0 && (
+                {(snPlanets.length > 0 || snAngles.length > 0) && (
                   <span className="px-2 py-0.5 rounded badge-nodal font-medium inline-flex items-center gap-1 flex-wrap">
                     <span>☌ ☋ South Node:</span>
                     {snPlanets.map((p, idx) => (
@@ -517,13 +678,19 @@ export function ChartDossierDrawer({
                         <PlanetGlyph planet={p} className="w-3.5 h-3.5" />
                         <span>
                           {p}
-                          {idx < snPlanets.length - 1 ? "," : ""}
+                          {idx < snPlanets.length - 1 || snAngles.length > 0 ? "," : ""}
                         </span>
+                      </span>
+                    ))}
+                    {snAngles.map((a, idx) => (
+                      <span key={a} className="font-mono font-semibold">
+                        {a}
+                        {idx < snAngles.length - 1 ? "," : ""}
                       </span>
                     ))}
                   </span>
                 )}
-                {bendingPlanets.length > 0 && (
+                {(bendingPlanets.length > 0 || bendingAngles.length > 0) && (
                   <span className="px-2 py-0.5 rounded badge-eclipse font-medium inline-flex items-center gap-1 flex-wrap">
                     <span>□ Bendings:</span>
                     {bendingPlanets.map((p, idx) => (
@@ -531,8 +698,14 @@ export function ChartDossierDrawer({
                         <PlanetGlyph planet={p} className="w-3.5 h-3.5" />
                         <span>
                           {p}
-                          {idx < bendingPlanets.length - 1 ? "," : ""}
+                          {idx < bendingPlanets.length - 1 || bendingAngles.length > 0 ? "," : ""}
                         </span>
+                      </span>
+                    ))}
+                    {bendingAngles.map((a, idx) => (
+                      <span key={a} className="font-mono font-semibold">
+                        {a}
+                        {idx < bendingAngles.length - 1 ? "," : ""}
                       </span>
                     ))}
                   </span>
@@ -604,9 +777,9 @@ export function ChartDossierDrawer({
                     <div className="capitalize">
                       {e.prenatalSolarEclipse.s} · Saros #{e.prenatalSolarEclipse.saros}
                     </div>
-                    {e.pseContacts.length > 0 && (
+                    {effectivePseContacts.length > 0 && (
                       <div className="pt-1 flex flex-wrap gap-1">
-                        {e.pseContacts.map((ct) => (
+                        {effectivePseContacts.map((ct) => (
                           <span
                             key={`${ct.target}-${ct.aspect}`}
                             className="px-1.5 py-0.5 rounded badge-eclipse font-medium text-[10px]"
@@ -643,9 +816,9 @@ export function ChartDossierDrawer({
                     <div className="capitalize">
                       {e.prenatalLunarEclipse.s} · Saros #{e.prenatalLunarEclipse.saros}
                     </div>
-                    {e.pleContacts.length > 0 && (
+                    {effectivePleContacts.length > 0 && (
                       <div className="pt-1 flex flex-wrap gap-1">
-                        {e.pleContacts.map((ct) => (
+                        {effectivePleContacts.map((ct) => (
                           <span
                             key={`${ct.target}-${ct.aspect}`}
                             className="px-1.5 py-0.5 rounded badge-eclipse font-medium text-[10px]"

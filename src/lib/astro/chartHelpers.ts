@@ -287,3 +287,58 @@ export function getEffectiveRoddenRating(
   return extractRoddenRatingText(chart.customFields?.SF_Source, chart.notes);
 }
 
+const ANGLE_TARGETS = new Set(["ASC", "DSC", "MC", "IC"]);
+
+/**
+ * True when the chart has computed angles AND a reliable birth time
+ * (not untimed and not an unverified 12:00 / 00:00 placeholder).
+ */
+export function hasReliableAngles(
+  chart: Pick<ChartRecord, "untimed" | "birthTime" | "timeVerified"> & {
+    enrichment: Pick<ChartRecord["enrichment"], "angles">;
+  }
+): boolean {
+  return !isTimeUncertain(chart) && chart.enrichment.angles !== null;
+}
+
+/**
+ * True if a longitude falls in the 29th (anaretic) degree of its sign.
+ */
+export function isAnareticLon(lon: number): boolean {
+  return normalizeDeg(lon) % 30 >= 29;
+}
+
+/**
+ * Return prenatal eclipse contacts (PSE or PLE) for a chart, normalizing
+ * angle oppositions to DSC/IC conjunctions and excluding angle contacts on
+ * untimed or unverified 12:00/00:00 placeholder charts.
+ */
+export function getEffectiveEclipseContacts(
+  chart: Pick<ChartRecord, "untimed" | "birthTime" | "timeVerified"> & {
+    enrichment: Pick<
+      ChartRecord["enrichment"],
+      "angles" | "pseContacts" | "pleContacts"
+    >;
+  },
+  kind: "solar" | "lunar"
+): ChartRecord["enrichment"]["pseContacts"] {
+  const raw =
+    kind === "solar"
+      ? chart.enrichment.pseContacts
+      : chart.enrichment.pleContacts;
+  const reliableAngles = hasReliableAngles(chart);
+
+  return raw
+    .filter((ct) => reliableAngles || !ANGLE_TARGETS.has(ct.target))
+    .map((ct) => {
+      if (ct.target === "ASC" && ct.aspect === "opposition") {
+        return { ...ct, target: "DSC", aspect: "conjunction" as const };
+      }
+      if (ct.target === "MC" && ct.aspect === "opposition") {
+        return { ...ct, target: "IC", aspect: "conjunction" as const };
+      }
+      return ct;
+    });
+}
+
+
