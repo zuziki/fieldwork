@@ -1093,6 +1093,7 @@ export function FieldworkApp() {
         nodeMode={nodeMode}
         nodalOrb={filters.nodalOrb}
         stationWindowDays={filters.stationWindowDays}
+        patternOrbPreset={filters.patternOrbPreset}
         onClose={() => setSelectedChartId(null)}
         onUpdateChart={handleUpdateChart}
         onSetTimeStatus={handleSetTimeStatus}

@@ -19,6 +19,10 @@ import {
   isAnareticLon,
   isSuspectedUntimed,
 } from "@/lib/astro/chartHelpers";
+import {
+  detectChartPatterns,
+  getElementModalityProfile,
+} from "@/lib/astro/aspectPatterns";
 
 export function filterCharts(
   charts: ChartRecord[],
@@ -179,11 +183,38 @@ export function filterCharts(
       if (!f.moonSigns.includes(moonSign)) return false;
     }
 
-    // 12. Structural signatures & Lunar Nodes (planets + reliable timed angles)
+    // 12. Structural signatures, balance, aspect patterns & Lunar Nodes
     const reliableAngles = hasReliableAngles(c) ? e.angles : null;
 
     if (f.hasStellium && e.stelliumSigns.length === 0) return false;
-    if (f.hasElementVoid && e.elementVoids.length === 0) return false;
+    if (f.hasElementVoid || f.hasMissingModality || f.hasSingleton) {
+      const profile = getElementModalityProfile(e, zodiacMode);
+      if (f.hasElementVoid && profile.missingElements.length === 0) return false;
+      if (f.hasMissingModality && profile.missingModalities.length === 0) return false;
+      if (f.hasSingleton && !profile.hasSingleton) return false;
+    }
+    if (
+      f.hasConjunctionStellium ||
+      f.hasTSquare ||
+      f.hasGrandCross ||
+      f.hasGrandTrine ||
+      f.hasKite ||
+      f.hasYod
+    ) {
+      const patterns = detectChartPatterns(
+        e,
+        f.patternOrbPreset ?? "standard",
+        zodiacMode
+      );
+      if (f.hasConjunctionStellium && patterns.conjunctionStelliums.length === 0) {
+        return false;
+      }
+      if (f.hasTSquare && patterns.tSquares.length === 0) return false;
+      if (f.hasGrandCross && patterns.grandCrosses.length === 0) return false;
+      if (f.hasGrandTrine && patterns.grandTrines.length === 0) return false;
+      if (f.hasKite && patterns.kites.length === 0) return false;
+      if (f.hasYod && patterns.yods.length === 0) return false;
+    }
     if (f.hasAnaretic) {
       const planetAnaretic = ALL_PLANETS.some((p) =>
         isAnareticLon(applyZodiac(e.planets[p].lon, zodiacMode, e.lahiriAyanamsha))
@@ -250,8 +281,16 @@ export function countActiveFilters(f: FilterState): number {
   if (f.sunSigns.length > 0) n++;
   if (f.moonSigns.length > 0) n++;
   if (f.hasStellium) n++;
+  if (f.hasConjunctionStellium) n++;
   if (f.hasElementVoid) n++;
+  if (f.hasMissingModality) n++;
+  if (f.hasSingleton) n++;
   if (f.hasAnaretic) n++;
+  if (f.hasTSquare) n++;
+  if (f.hasGrandCross) n++;
+  if (f.hasGrandTrine) n++;
+  if (f.hasKite) n++;
+  if (f.hasYod) n++;
   if (f.hasBending) n++;
   if (f.hasConjunctNorthNode) n++;
   if (f.hasConjunctSouthNode) n++;

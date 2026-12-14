@@ -23,6 +23,12 @@ import {
   isSuspectedUntimed,
   isTimeUncertain,
 } from "@/lib/astro/chartHelpers";
+import {
+  ASPECT_ORB_CONFIGS,
+  detectChartPatterns,
+  getElementModalityProfile,
+  type AspectOrbPreset,
+} from "@/lib/astro/aspectPatterns";
 import { formatUtcOffset } from "@/lib/geo/cities";
 import { PlanetGlyph } from "./PlanetGlyph";
 
@@ -32,6 +38,7 @@ interface ChartDossierDrawerProps {
   nodeMode: NodeMode;
   nodalOrb: number;
   stationWindowDays?: number;
+  patternOrbPreset?: AspectOrbPreset;
   onClose: () => void;
   onUpdateChart: (id: string, patch: Partial<Pick<ChartRecord, "tags" | "notes">>) => void;
   onSetTimeStatus: (id: string, status: "untimed" | "verified") => void;
@@ -47,6 +54,7 @@ export function ChartDossierDrawer({
   nodeMode,
   nodalOrb,
   stationWindowDays = 3,
+  patternOrbPreset = "standard",
   onClose,
   onUpdateChart,
   onSetTimeStatus,
@@ -85,6 +93,9 @@ export function ChartDossierDrawer({
 
   const effectivePseContacts = getEffectiveEclipseContacts(chart, "solar");
   const effectivePleContacts = getEffectiveEclipseContacts(chart, "lunar");
+  const balance = getElementModalityProfile(e, zodiacMode);
+  const patterns = detectChartPatterns(e, patternOrbPreset, zodiacMode);
+  const orbCfg = ASPECT_ORB_CONFIGS[patternOrbPreset];
 
   const nearbyStations = RETROGRADE_PLANETS.map((p) => ({
     planet: p,
@@ -582,22 +593,22 @@ export function ChartDossierDrawer({
             </div>
           </div>
 
-          {/* Element & Modality Balance + Structural Highlights */}
+          {/* Element & Modality Balance + Aspect Patterns & Structural Highlights */}
           <div className="p-3.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/80 space-y-2.5 text-xs">
-            <div className="flex items-center justify-between flex-wrap gap-2">
+            <div className="space-y-2">
               <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mr-1">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] w-16 shrink-0">
                   Elements
                 </span>
                 {ELEMENTS_ORDER.map((el) => {
-                  const count = e.elements[el];
-                  const isVoid = count === 0;
+                  const count = balance.elements[el];
+                  const isMissing = count === 0;
                   const isSingleton = count === 1;
                   return (
                     <span
                       key={el}
                       className={`px-2 py-0.5 rounded font-medium tabular-nums ${
-                        isVoid
+                        isMissing
                           ? "badge-station font-semibold"
                           : isSingleton
                           ? "badge-nodal"
@@ -605,21 +616,46 @@ export function ChartDossierDrawer({
                       }`}
                     >
                       {el} {count}
-                      {isVoid ? " · Void" : isSingleton ? " · Singleton" : ""}
+                      {isMissing ? " · Missing" : isSingleton ? " · Singleton" : ""}
                     </span>
                   );
                 })}
               </div>
-              <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)] tabular-nums">
-                {MODALITIES_ORDER.map((mod) => (
-                  <span key={mod}>
-                    {mod.slice(0, 3)} <strong className="text-[var(--text-secondary)]">{e.modalities[mod]}</strong>
-                  </span>
-                ))}
+
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] w-16 shrink-0">
+                  Modalities
+                </span>
+                {MODALITIES_ORDER.map((mod) => {
+                  const count = balance.modalities[mod];
+                  const isMissing = count === 0;
+                  const isSingleton = count === 1;
+                  return (
+                    <span
+                      key={mod}
+                      className={`px-2 py-0.5 rounded font-medium tabular-nums ${
+                        isMissing
+                          ? "badge-station font-semibold"
+                          : isSingleton
+                          ? "badge-nodal"
+                          : "bg-[var(--bg-surface)] text-[var(--text-secondary)] border border-[var(--border-hairline)]"
+                      }`}
+                    >
+                      {mod} {count}
+                      {isMissing ? " · Missing" : isSingleton ? " · Singleton" : ""}
+                    </span>
+                  );
+                })}
               </div>
             </div>
 
             {(e.stelliumSigns.length > 0 ||
+              patterns.conjunctionStelliums.length > 0 ||
+              patterns.grandCrosses.length > 0 ||
+              patterns.tSquares.length > 0 ||
+              patterns.grandTrines.length > 0 ||
+              patterns.kites.length > 0 ||
+              patterns.yods.length > 0 ||
               anareticPlanets.length > 0 ||
               anareticAngles.length > 0 ||
               nnPlanets.length > 0 ||
@@ -628,13 +664,82 @@ export function ChartDossierDrawer({
               snAngles.length > 0 ||
               bendingPlanets.length > 0 ||
               bendingAngles.length > 0) && (
-              <div className="flex flex-wrap gap-1.5 pt-1 border-t border-[var(--border-hairline)]">
+              <div className="flex flex-wrap gap-1.5 pt-2 border-t border-[var(--border-hairline)]">
                 {e.stelliumSigns.map((sign) => (
                   <span
                     key={`st-${sign}`}
                     className="px-2 py-0.5 rounded badge-rx font-medium"
                   >
-                    Stellium in {sign}
+                    Sign Stellium in {sign}
+                  </span>
+                ))}
+                {patterns.conjunctionStelliums.map((cs, idx) => (
+                  <span
+                    key={`cs-${idx}`}
+                    className="px-2 py-0.5 rounded badge-rx font-medium inline-flex items-center gap-1 flex-wrap"
+                    title={`Conjunction Stellium: ${cs.planets.join(", ")} within ${cs.span}° span`}
+                  >
+                    <span>Conjunction Stellium ({cs.span}°):</span>
+                    {cs.planets.map((p) => (
+                      <PlanetGlyph key={p} planet={p} className="w-3.5 h-3.5" />
+                    ))}
+                  </span>
+                ))}
+                {patterns.grandCrosses.map((gc, idx) => (
+                  <span
+                    key={`gc-${idx}`}
+                    className="px-2 py-0.5 rounded badge-station font-medium inline-flex items-center gap-1 flex-wrap"
+                    title={`Grand Cross (${gc.modality}): ${gc.planets.join(" □ ")} · max orb ${gc.maxOrb}° (${orbCfg.label})`}
+                  >
+                    <span>Grand Cross ({gc.modality}):</span>
+                    {gc.planets.map((p) => (
+                      <PlanetGlyph key={p} planet={p} className="w-3.5 h-3.5" />
+                    ))}
+                  </span>
+                ))}
+                {patterns.tSquares.map((ts, idx) => (
+                  <span
+                    key={`ts-${idx}`}
+                    className="px-2 py-0.5 rounded badge-station font-medium inline-flex items-center gap-1"
+                    title={`T-Square: ${ts.arms[0]} ☍ ${ts.arms[1]} □ Apex ${ts.apex} · max orb ${ts.maxOrb}° (${orbCfg.label})`}
+                  >
+                    <span>T-Square · Apex</span>
+                    <PlanetGlyph planet={ts.apex} className="w-3.5 h-3.5" />
+                    <span>{ts.apex}</span>
+                  </span>
+                ))}
+                {patterns.grandTrines.map((gt, idx) => (
+                  <span
+                    key={`gt-${idx}`}
+                    className="px-2 py-0.5 rounded badge-oob font-medium inline-flex items-center gap-1 flex-wrap"
+                    title={`Grand Trine (${gt.element}): ${gt.planets.join(" △ ")} · max orb ${gt.maxOrb}° (${orbCfg.label})`}
+                  >
+                    <span>Grand Trine ({gt.element}):</span>
+                    {gt.planets.map((p) => (
+                      <PlanetGlyph key={p} planet={p} className="w-3.5 h-3.5" />
+                    ))}
+                  </span>
+                ))}
+                {patterns.kites.map((kt, idx) => (
+                  <span
+                    key={`kt-${idx}`}
+                    className="px-2 py-0.5 rounded badge-oob font-medium inline-flex items-center gap-1"
+                    title={`Kite (${kt.element}): Focal ${kt.focal} with Grand Trine ${kt.trine.join(" △ ")} · max orb ${kt.maxOrb}° (${orbCfg.label})`}
+                  >
+                    <span>Kite ({kt.element}) · Focal</span>
+                    <PlanetGlyph planet={kt.focal} className="w-3.5 h-3.5" />
+                    <span>{kt.focal}</span>
+                  </span>
+                ))}
+                {patterns.yods.map((y, idx) => (
+                  <span
+                    key={`yod-${idx}`}
+                    className="px-2 py-0.5 rounded badge-eclipse font-medium inline-flex items-center gap-1"
+                    title={`Yod: ${y.base[0]} ⚹ ${y.base[1]} ⚻ Apex ${y.apex} · max orb ${y.maxOrb}° (${orbCfg.label})`}
+                  >
+                    <span>Yod · Apex</span>
+                    <PlanetGlyph planet={y.apex} className="w-3.5 h-3.5" />
+                    <span>{y.apex}</span>
                   </span>
                 ))}
                 {(anareticPlanets.length > 0 || anareticAngles.length > 0) && (

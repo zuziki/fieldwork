@@ -294,8 +294,17 @@ export interface FilterState {
   sunSigns: ZodiacSign[];
   moonSigns: ZodiacSign[];
   hasStellium: boolean;
-  hasElementVoid: boolean;
+  hasConjunctionStellium: boolean;
+  hasElementVoid: boolean; // UI label: "Missing Element" (key preserved for SavedView compat)
+  hasMissingModality: boolean;
+  hasSingleton: boolean;
   hasAnaretic: boolean;
+  hasTSquare: boolean;
+  hasGrandCross: boolean;
+  hasGrandTrine: boolean;
+  hasKite: boolean;
+  hasYod: boolean;
+  patternOrbPreset: "tight" | "standard" | "wide";
   hasBending: boolean;
   hasConjunctNorthNode: boolean;
   hasConjunctSouthNode: boolean;
@@ -331,8 +340,17 @@ export const DEFAULT_FILTER_STATE: FilterState = {
   sunSigns: [],
   moonSigns: [],
   hasStellium: false,
+  hasConjunctionStellium: false,
   hasElementVoid: false,
+  hasMissingModality: false,
+  hasSingleton: false,
   hasAnaretic: false,
+  hasTSquare: false,
+  hasGrandCross: false,
+  hasGrandTrine: false,
+  hasKite: false,
+  hasYod: false,
+  patternOrbPreset: "standard",
   hasBending: false,
   hasConjunctNorthNode: false,
   hasConjunctSouthNode: false,

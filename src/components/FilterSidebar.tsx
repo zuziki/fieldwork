@@ -12,6 +12,10 @@ import type {
 } from "@/types/fieldwork";
 import { DEFAULT_FILTER_STATE } from "@/types/fieldwork";
 import { RETROGRADE_PLANETS } from "@/lib/astro/constants";
+import {
+  ASPECT_ORB_CONFIGS,
+  type AspectOrbPreset,
+} from "@/lib/astro/aspectPatterns";
 import { PlanetGlyph } from "./PlanetGlyph";
 
 interface FilterSidebarProps {
@@ -672,12 +676,92 @@ export function FilterSidebar({
           </div>
         </FilterSection>
 
-        {/* Structural Flags */}
+        {/* Aspect Patterns (Sun–Pluto planets only) */}
+        <FilterSection
+          title="Aspect Patterns"
+          defaultOpen={false}
+          hasActive={
+            filters.hasTSquare ||
+            filters.hasGrandCross ||
+            filters.hasGrandTrine ||
+            filters.hasKite ||
+            filters.hasYod
+          }
+        >
+          <div className="space-y-2">
+            <div>
+              <div className="flex items-center justify-between text-[11px] mb-1">
+                <span className="text-[var(--text-muted)]">Orb preset:</span>
+                <span className="text-[10px] text-[var(--text-muted)] tabular-nums">
+                  {ASPECT_ORB_CONFIGS[filters.patternOrbPreset ?? "standard"].hint}
+                </span>
+              </div>
+              <div className="flex gap-1 text-[11px]">
+                {(["tight", "standard", "wide"] as AspectOrbPreset[]).map((preset) => {
+                  const cfg = ASPECT_ORB_CONFIGS[preset];
+                  const active = (filters.patternOrbPreset ?? "standard") === preset;
+                  return (
+                    <button
+                      key={preset}
+                      onClick={() => set("patternOrbPreset", preset)}
+                      className={`flex-1 py-0.5 rounded border cursor-pointer ${
+                        active
+                          ? "badge-nodal font-semibold"
+                          : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+                      }`}
+                      title={cfg.hint}
+                    >
+                      {cfg.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-1 text-xs">
+              {(
+                [
+                  ["hasTSquare", "T-Square", "badge-station", "Opposition + apex planet squaring both (Sun–Pluto)"],
+                  ["hasGrandCross", "Grand Cross", "badge-station", "Two oppositions + four squares (Sun–Pluto)"],
+                  ["hasGrandTrine", "Grand Trine", "badge-oob", "Three mutually trining planets (Sun–Pluto)"],
+                  ["hasKite", "Kite", "badge-oob", "Grand Trine + focal planet opposing one vertex and sextiling the other two"],
+                  ["hasYod", "Yod", "badge-eclipse", "Two planets in sextile + apex quincunx to both (Sun–Pluto)"],
+                ] as const
+              ).map(([key, label, activeClass, tip]) => {
+                const active = Boolean(filters[key]);
+                return (
+                  <button
+                    key={key}
+                    onClick={() => set(key, !active)}
+                    className={`px-2 py-1 rounded border cursor-pointer transition ${
+                      active
+                        ? `${activeClass} font-semibold`
+                        : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+                    }`}
+                    title={tip}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="text-[10px] text-[var(--text-muted)]">
+              Planets only (Sun–Pluto; excludes angles &amp; nodes)
+            </div>
+          </div>
+        </FilterSection>
+
+        {/* Structural Signatures */}
         <FilterSection
           title="Structural Signatures"
           defaultOpen={false}
           hasActive={
-            filters.hasStellium || filters.hasElementVoid || filters.hasAnaretic
+            filters.hasStellium ||
+            filters.hasConjunctionStellium ||
+            filters.hasElementVoid ||
+            filters.hasMissingModality ||
+            filters.hasSingleton ||
+            filters.hasAnaretic
           }
         >
           <div className="space-y-1.5 text-xs text-[var(--text-secondary)]">
@@ -688,16 +772,55 @@ export function FilterSidebar({
                 onChange={(e) => set("hasStellium", e.target.checked)}
                 className="rounded accent-[#3d4a63] dark:accent-[#8ea2c4]"
               />
-              Has Stellium (3+ in sign)
+              Sign Stellium (3+ in sign)
             </label>
-            <label className="flex items-center gap-2 cursor-pointer">
+            <label
+              className="flex items-center gap-2 cursor-pointer"
+              title="3 or more planets (Sun–Pluto) clustered within an 8° ecliptic span, including across sign boundaries"
+            >
+              <input
+                type="checkbox"
+                checked={filters.hasConjunctionStellium}
+                onChange={(e) => set("hasConjunctionStellium", e.target.checked)}
+                className="rounded accent-[#3d4a63] dark:accent-[#8ea2c4]"
+              />
+              Conjunction Stellium (3+ within 8°)
+            </label>
+            <label
+              className="flex items-center gap-2 cursor-pointer"
+              title="0 planets (Sun–Pluto) in Fire, Earth, Air, or Water"
+            >
               <input
                 type="checkbox"
                 checked={filters.hasElementVoid}
                 onChange={(e) => set("hasElementVoid", e.target.checked)}
                 className="rounded accent-[#3d4a63] dark:accent-[#8ea2c4]"
               />
-              Has Element Void
+              Missing Element
+            </label>
+            <label
+              className="flex items-center gap-2 cursor-pointer"
+              title="0 planets (Sun–Pluto) in Cardinal, Fixed, or Mutable"
+            >
+              <input
+                type="checkbox"
+                checked={filters.hasMissingModality}
+                onChange={(e) => set("hasMissingModality", e.target.checked)}
+                className="rounded accent-[#3d4a63] dark:accent-[#8ea2c4]"
+              />
+              Missing Modality
+            </label>
+            <label
+              className="flex items-center gap-2 cursor-pointer"
+              title="1 planet alone in any Element or Modality (across Sun–Pluto)"
+            >
+              <input
+                type="checkbox"
+                checked={filters.hasSingleton}
+                onChange={(e) => set("hasSingleton", e.target.checked)}
+                className="rounded accent-[#3d4a63] dark:accent-[#8ea2c4]"
+              />
+              Element / Modality Singleton
             </label>
             <label
               className="flex items-center gap-2 cursor-pointer"

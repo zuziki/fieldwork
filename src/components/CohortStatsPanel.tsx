@@ -78,7 +78,7 @@ export function CohortStatsPanel({ filtered, allCharts }: CohortStatsPanelProps)
           className="flex items-center gap-1.5 px-2.5 py-1 rounded border border-[var(--border-hairline)] hover:bg-[var(--bg-canvas)] text-[var(--text-secondary)] font-medium cursor-pointer"
         >
           <BarChart3 className="w-3.5 h-3.5 text-[#3d4a63] dark:text-[#8ea2c4]" />
-          Cohort Statistics
+          Subset Statistics
           {expanded ? (
             <ChevronUp className="w-3.5 h-3.5" />
           ) : (

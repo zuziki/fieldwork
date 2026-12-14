@@ -314,6 +314,103 @@ test("angle audit: timed angles participate in eclipse, nodal, and 29° filters 
   );
 });
 
+test("aspectPatterns detects T-Square, Grand Cross, Grand Trine, Kite, Yod, cross-sign Conjunction Stellium, and Missing/Singleton balance", async () => {
+  const { detectChartPatterns, getElementModalityProfile } = await import("./aspectPatterns");
+  const base = enrichChart({
+    birthDate: "1990-06-15",
+    birthTime: "10:15",
+    untimed: false,
+    utcOffsetMinutes: 0,
+    lat: 51.5,
+    lon: 0,
+  });
+
+  const makeEnrichment = (lons: Record<string, number>) => {
+    const planets = { ...base.planets };
+    for (const [id, lon] of Object.entries(lons)) {
+      const k = id as keyof typeof planets;
+      planets[k] = { ...planets[k], lon };
+    }
+    return { ...base, planets };
+  };
+
+  // 1. T-Square (Sun 10° Ari ☍ Moon 12° Lib, Apex Mars 11° Can) + cross-sign Conjunction Stellium (358°, 1°, 4°)
+  const e1 = makeEnrichment({
+    Sun: 10,
+    Moon: 192,
+    Mars: 101,
+    Mercury: 358,
+    Venus: 1,
+    Jupiter: 4,
+    Saturn: 45,
+    Uranus: 215,
+    Neptune: 255,
+    Pluto: 315,
+  });
+  const p1 = detectChartPatterns(e1, "tight", "tropical");
+  assert.equal(p1.tSquares.length, 1);
+  assert.equal(p1.tSquares[0].apex, "Mars");
+  assert.equal(p1.conjunctionStelliums.length, 1);
+  assert.equal(p1.conjunctionStelliums[0].planets.length, 3);
+  assert.ok(p1.conjunctionStelliums[0].span <= 6.1);
+
+  // 2. Grand Trine in Fire (Sun 15° Ari, Jupiter 16° Leo, Saturn 14° Sag) + Kite Focal Moon at 15° Lib + Yod (Venus 20° Tau ⚹ Uranus 21° Can ⚻ Apex Pluto 20.5° Sag? Wait: 20° Tau = 50°, 21° Can = 111° (sextile 61°), apex 260.5° = 20.5° Sag -> 260.5-50=210.5 (149.5°), 260.5-111=149.5°!)
+  const e2 = makeEnrichment({
+    Sun: 15,
+    Jupiter: 136,
+    Saturn: 254,
+    Moon: 195, // opposes Sun, sextiles Jupiter & Saturn -> Kite
+    Venus: 50,
+    Uranus: 111,
+    Pluto: 260.5, // Yod apex (50 & 111 sextile 61°, both quincunx 260.5 at 149.5°)
+    Mercury: 33,
+    Mars: 77,
+    Neptune: 320,
+  });
+  const p2 = detectChartPatterns(e2, "tight", "tropical");
+  assert.ok(p2.grandTrines.some((gt) => gt.element === "Fire"));
+  assert.ok(p2.kites.some((kt) => kt.focal === "Moon" && kt.element === "Fire"));
+  assert.ok(p2.yods.some((y) => y.apex === "Pluto"));
+
+  // 3. Grand Cross suppresses redundant T-Squares on same 4 planets
+  const e3 = makeEnrichment({
+    Sun: 10,
+    Moon: 100,
+    Mars: 190,
+    Saturn: 280,
+    Mercury: 42,
+    Venus: 48,
+    Jupiter: 155,
+    Uranus: 225,
+    Neptune: 255,
+    Pluto: 335,
+  });
+  const p3 = detectChartPatterns(e3, "tight", "tropical");
+  assert.equal(p3.grandCrosses.length, 1);
+  assert.equal(p3.grandCrosses[0].modality, "Cardinal");
+  assert.equal(p3.tSquares.length, 0);
+
+  // 4. Missing Element, Missing Modality & Singleton
+  const e4 = makeEnrichment({
+    Sun: 10, // Fire, Cardinal
+    Moon: 15, // Fire, Cardinal
+    Mercury: 20, // Fire, Cardinal
+    Venus: 130, // Fire, Fixed
+    Mars: 135, // Fire, Fixed
+    Jupiter: 40, // Earth, Fixed
+    Saturn: 45, // Earth, Fixed
+    Uranus: 50, // Earth, Fixed
+    Neptune: 55, // Earth, Fixed
+    Pluto: 190, // Air, Cardinal (Air singleton; Water missing; Mutable missing)
+  });
+  const bal = getElementModalityProfile(e4, "tropical");
+  assert.deepEqual(bal.missingElements, ["Water"]);
+  assert.deepEqual(bal.missingModalities, ["Mutable"]);
+  assert.deepEqual(bal.elementSingletons, ["Air"]);
+  assert.equal(bal.hasSingleton, true);
+});
+
+
 
 
 
