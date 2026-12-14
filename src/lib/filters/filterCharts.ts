@@ -12,6 +12,7 @@ import {
 } from "@/lib/astro/constants";
 import {
   getActiveNorthNodeLon,
+  getEffectiveRoddenRating,
   getNodalContact,
   isSuspectedUntimed,
 } from "@/lib/astro/chartHelpers";
@@ -20,9 +21,15 @@ export function filterCharts(
   charts: ChartRecord[],
   f: FilterState,
   zodiacMode: ZodiacMode = "tropical",
-  nodeMode: NodeMode = "mean"
+  nodeMode: NodeMode = "true"
 ): ChartRecord[] {
   const q = f.search.trim().toLowerCase();
+  const eclipseContactMode =
+    f.prenatalEclipseContact && f.prenatalEclipseContact !== "off"
+      ? f.prenatalEclipseContact
+      : f.pseContactOnly
+      ? "solar"
+      : "off";
 
   return charts.filter((c) => {
     const e = c.enrichment;
@@ -44,8 +51,11 @@ export function filterCharts(
     }
 
     // 2. Rodden & untimed safeguards
-    if (f.roddenHighConfidence && c.roddenRating !== "AA" && c.roddenRating !== "A") {
-      return false;
+    if (f.roddenHighConfidence) {
+      const effectiveRodden = getEffectiveRoddenRating(c);
+      if (effectiveRodden !== "AA" && effectiveRodden !== "A") {
+        return false;
+      }
     }
     if (f.excludeUntimed && c.untimed) {
       return false;
@@ -107,7 +117,7 @@ export function filterCharts(
       if (!f.oobPlanets.some((p) => e.planets[p].oob)) return false;
     }
 
-    // 8. Eclipse proximity
+    // 8. Eclipse proximity & prenatal eclipse contacts
     if (f.eclipseWindowDays !== null) {
       const d =
         f.eclipseKind === "solar"
@@ -118,7 +128,15 @@ export function filterCharts(
       if (d === null || Math.abs(d) > f.eclipseWindowDays) return false;
     }
 
-    if (f.pseContactOnly && e.pseContacts.length === 0) return false;
+    if (eclipseContactMode === "solar" && e.pseContacts.length === 0) return false;
+    if (eclipseContactMode === "lunar" && e.pleContacts.length === 0) return false;
+    if (
+      eclipseContactMode === "either" &&
+      e.pseContacts.length === 0 &&
+      e.pleContacts.length === 0
+    ) {
+      return false;
+    }
 
     // 9. Lunar phase & Prenatal Syzygy
     if (f.lunarPhases.length > 0 && !f.lunarPhases.includes(e.lunarPhase)) {
@@ -197,7 +215,7 @@ export function countActiveFilters(f: FilterState): number {
   if (f.shadowState !== "any") n++;
   if (f.oobPlanets.length > 0) n++;
   if (f.eclipseWindowDays !== null) n++;
-  if (f.pseContactOnly) n++;
+  if ((f.prenatalEclipseContact && f.prenatalEclipseContact !== "off") || f.pseContactOnly) n++;
   if (f.lunarPhases.length > 0) n++;
   if (f.prenatalSyzygyType !== "any") n++;
   if (f.sect !== "any") n++;

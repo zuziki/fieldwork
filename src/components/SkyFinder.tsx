@@ -105,7 +105,7 @@ export function SkyFinder({
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h2 className="text-lg font-bold text-[var(--text-primary)]">
-            Sky Finder <span className="text-xs font-normal text-[var(--text-muted)]">(1800–2100 Ephemeris Index)</span>
+            Ephemeris &amp; Lookup <span className="text-xs font-normal text-[var(--text-muted)]">(1800–2100 Index)</span>
           </h2>
           <p className="text-xs text-[var(--text-muted)]">
             Search planetary stations, solar/lunar eclipses, Saros series, or run an instant single-date prenatal lookup.
@@ -188,7 +188,7 @@ export function SkyFinder({
                   <th className="py-2 px-3 font-semibold">Planet</th>
                   <th className="py-2 px-3 font-semibold">Station</th>
                   <th className="py-2 px-3 font-semibold">Tropical Degree</th>
-                  <th className="py-2 px-3 font-semibold text-right">In Collection (±3d)</th>
+                  <th className="py-2 px-3 font-semibold text-right">In Database (±3d)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-hairline)]/60 tabular-nums">
@@ -298,7 +298,7 @@ export function SkyFinder({
                   <th className="py-2 px-3 font-semibold">Type</th>
                   <th className="py-2 px-3 font-semibold">Degree</th>
                   <th className="py-2 px-3 font-semibold">Saros</th>
-                  <th className="py-2 px-3 font-semibold text-right">In Collection (±7d)</th>
+                  <th className="py-2 px-3 font-semibold text-right">In Database (±7d)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-hairline)]/60 tabular-nums">
@@ -380,7 +380,7 @@ export function SkyFinder({
                   lat: null,
                   lon: null,
                   roddenRating: "Unrated",
-                  tags: ["sky-finder"],
+                  tags: ["ephemeris-lookup"],
                   notes: "",
                   customFields: {},
                 });
@@ -388,13 +388,13 @@ export function SkyFinder({
               }}
               className="px-3.5 py-2 text-xs font-semibold bg-[#3d4a63] hover:bg-[#2e394e] dark:bg-[#8ea2c4] dark:hover:bg-[#a3b5d4] text-white dark:text-[#111214] rounded-md flex items-center gap-1.5 cursor-pointer"
             >
-              <PlusCircle className="w-3.5 h-3.5" /> Save to Collection
+              <PlusCircle className="w-3.5 h-3.5" /> Save to Database
             </button>
           </div>
 
           {savedNotice && (
             <div className="text-xs text-[#2f6357] dark:text-[#95cfc0] font-medium">
-              Saved to active collection!
+              Saved to active database!
             </div>
           )}
 

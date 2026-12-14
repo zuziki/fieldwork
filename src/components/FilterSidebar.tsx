@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { RotateCcw, Bookmark, Trash2, Search } from "lucide-react";
+import { RotateCcw, Bookmark, Trash2, Search, ChevronDown, ChevronRight } from "lucide-react";
 import type {
   FilterState,
   LunarPhaseName,
@@ -11,9 +11,7 @@ import type {
   SavedView,
 } from "@/types/fieldwork";
 import { DEFAULT_FILTER_STATE } from "@/types/fieldwork";
-import {
-  RETROGRADE_PLANETS,
-} from "@/lib/astro/constants";
+import { RETROGRADE_PLANETS } from "@/lib/astro/constants";
 import { PlanetGlyph } from "./PlanetGlyph";
 
 interface FilterSidebarProps {
@@ -44,6 +42,51 @@ function toggleItem<T>(arr: T[], item: T): T[] {
   return arr.includes(item) ? arr.filter((x) => x !== item) : [...arr, item];
 }
 
+interface FilterSectionProps {
+  title: string;
+  defaultOpen?: boolean;
+  hasActive?: boolean;
+  headerRight?: React.ReactNode;
+  children: React.ReactNode;
+}
+
+function FilterSection({
+  title,
+  defaultOpen = true,
+  hasActive = false,
+  headerRight,
+  children,
+}: FilterSectionProps) {
+  const [open, setOpen] = React.useState(defaultOpen);
+
+  return (
+    <div className="border-t border-[var(--border-hairline)]/60 pt-3 first:border-t-0 first:pt-0">
+      <div className="flex items-center justify-between gap-1.5 mb-1.5">
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] hover:text-[var(--text-primary)] transition cursor-pointer text-left"
+        >
+          {open ? (
+            <ChevronDown className="w-3 h-3 shrink-0 opacity-75" />
+          ) : (
+            <ChevronRight className="w-3 h-3 shrink-0 opacity-75" />
+          )}
+          <span>{title}</span>
+          {!open && hasActive && (
+            <span
+              className="w-1.5 h-1.5 rounded-full bg-[#3d4a63] dark:bg-[#8ea2c4] ml-0.5"
+              title="Active filter in this section"
+            />
+          )}
+        </button>
+        {open && headerRight}
+      </div>
+      {open && <div>{children}</div>}
+    </div>
+  );
+}
+
 export function FilterSidebar({
   filters,
   onChange,
@@ -62,6 +105,13 @@ export function FilterSidebar({
     onChange({ ...filters, [key]: val });
   };
 
+  const activeEclipseContact =
+    filters.prenatalEclipseContact && filters.prenatalEclipseContact !== "off"
+      ? filters.prenatalEclipseContact
+      : filters.pseContactOnly
+      ? "solar"
+      : "off";
+
   return (
     <aside className="w-72 shrink-0 border-r border-[var(--border-hairline)] bg-[var(--bg-surface)] flex flex-col h-full overflow-y-auto">
       <div className="p-3 border-b border-[var(--border-hairline)] flex items-center justify-between sticky top-0 bg-[var(--bg-surface)] z-10">
@@ -78,7 +128,7 @@ export function FilterSidebar({
         )}
       </div>
 
-      <div className="p-3 space-y-5 text-sm">
+      <div className="p-3 space-y-3.5 text-sm">
         {/* Search */}
         <div>
           <div className="relative">
@@ -95,10 +145,7 @@ export function FilterSidebar({
 
         {/* Saved Views */}
         {savedViews.length > 0 && (
-          <div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1.5">
-              Saved Views
-            </div>
+          <FilterSection title="Saved Views" defaultOpen={true}>
             <div className="space-y-1">
               {savedViews.map((v) => (
                 <div
@@ -122,15 +169,47 @@ export function FilterSidebar({
                 </div>
               ))}
             </div>
-          </div>
+          </FilterSection>
+        )}
+
+        {/* User Tags — pinned near top for quick database slicing */}
+        {availableTags.length > 0 && (
+          <FilterSection
+            title="Tags"
+            defaultOpen={true}
+            hasActive={filters.tags.length > 0}
+          >
+            <div className="flex flex-wrap gap-1">
+              {availableTags.map(({ tag, count }) => {
+                const active = filters.tags.includes(tag);
+                return (
+                  <button
+                    key={tag}
+                    onClick={() => set("tags", toggleItem(filters.tags, tag))}
+                    className={`px-2 py-0.5 rounded-full text-xs border cursor-pointer transition ${
+                      active
+                        ? "bg-[#3d4a63] border-[#3d4a63] text-white dark:bg-[#8ea2c4] dark:border-[#8ea2c4] dark:text-[#111214] font-medium"
+                        : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+                    }`}
+                  >
+                    #{tag} <span className="opacity-70">{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </FilterSection>
         )}
 
         {/* Retrograde Planets */}
-        <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              Retrograde (℞)
-            </span>
+        <FilterSection
+          title="Retrograde (℞)"
+          defaultOpen={true}
+          hasActive={
+            filters.rxPlanets.length > 0 ||
+            filters.rxCountMin > 0 ||
+            filters.rxCountMax < 8
+          }
+          headerRight={
             <div className="flex text-[10px] border border-[var(--border-hairline)] rounded overflow-hidden">
               <button
                 onClick={() => set("rxMode", "all")}
@@ -153,7 +232,8 @@ export function FilterSidebar({
                 OR
               </button>
             </div>
-          </div>
+          }
+        >
           <div className="flex flex-wrap gap-1">
             {RETROGRADE_PLANETS.map((p: RetrogradePlanetId) => {
               const active = filters.rxPlanets.includes(p);
@@ -214,14 +294,14 @@ export function FilterSidebar({
               />
             </div>
           </div>
-        </div>
+        </FilterSection>
 
         {/* Stationary Planets */}
-        <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              Stationary (±{filters.stationWindowDays}d)
-            </span>
+        <FilterSection
+          title={`Stationary (±${filters.stationWindowDays}d)`}
+          defaultOpen={true}
+          hasActive={filters.stationaryPlanets.length > 0}
+          headerRight={
             <select
               value={filters.stationType}
               onChange={(e) =>
@@ -233,7 +313,8 @@ export function FilterSidebar({
               <option value="SR">SR only</option>
               <option value="SD">SD only</option>
             </select>
-          </div>
+          }
+        >
           <input
             type="range"
             min={1}
@@ -263,14 +344,19 @@ export function FilterSidebar({
               );
             })}
           </div>
-        </div>
+        </FilterSection>
 
         {/* Eclipses & Prenatal Lunations */}
-        <div>
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] block mb-1.5">
-            Eclipses &amp; Prenatal
-          </span>
-          <div className="flex flex-wrap gap-1 mb-2">
+        <FilterSection
+          title="Eclipses & Prenatal"
+          defaultOpen={true}
+          hasActive={
+            filters.eclipseWindowDays !== null ||
+            activeEclipseContact !== "off" ||
+            filters.prenatalSyzygyType !== "any"
+          }
+        >
+          <div className="flex flex-wrap gap-1 mb-2.5">
             {[null, 3, 7, 14, 18].map((days) => (
               <button
                 key={String(days)}
@@ -285,15 +371,52 @@ export function FilterSidebar({
               </button>
             ))}
           </div>
-          <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer mb-2">
-            <input
-              type="checkbox"
-              checked={filters.pseContactOnly}
-              onChange={(e) => set("pseContactOnly", e.target.checked)}
-              className="rounded accent-[#574573] dark:accent-[#a68fcc]"
-            />
-            Prenatal Solar Eclipse hits natal planet/angle
-          </label>
+
+          <div className="mb-2.5 space-y-1">
+            <div className="text-[11px] text-[var(--text-muted)]">
+              Prenatal Eclipse hits natal planet/angle:
+            </div>
+            <div className="flex gap-1 text-xs">
+              {(
+                [
+                  ["off", "Off"],
+                  ["either", "Either"],
+                  ["solar", "PSE"],
+                  ["lunar", "PLE"],
+                ] as const
+              ).map(([val, label]) => (
+                <button
+                  key={val}
+                  onClick={() =>
+                    onChange({
+                      ...filters,
+                      prenatalEclipseContact: val,
+                      pseContactOnly: false,
+                    })
+                  }
+                  className={`flex-1 py-0.5 rounded border cursor-pointer ${
+                    activeEclipseContact === val
+                      ? val === "off"
+                        ? "bg-[var(--bg-subtle)] border-[var(--border-strong)] text-[var(--text-primary)] font-medium"
+                        : "badge-eclipse font-semibold"
+                      : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+                  }`}
+                  title={
+                    val === "either"
+                      ? "Prenatal Solar OR Lunar Eclipse conjunct/opposite natal planet or angle (≤3°)"
+                      : val === "solar"
+                      ? "Prenatal Solar Eclipse (PSE) contact (≤3°)"
+                      : val === "lunar"
+                      ? "Prenatal Lunar Eclipse (PLE) contact (≤3°)"
+                      : "Do not filter by prenatal eclipse contacts"
+                  }
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="flex items-center gap-1.5 text-xs">
             <span className="text-[var(--text-muted)]">Syzygy (SAN):</span>
             {(["any", "NM", "FM"] as const).map((t) => (
@@ -310,139 +433,19 @@ export function FilterSidebar({
               </button>
             ))}
           </div>
-        </div>
-
-        {/* Out-of-Bounds */}
-        <div>
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] block mb-1.5">
-            Out-of-Bounds (OOB)
-          </span>
-          <div className="flex flex-wrap gap-1">
-            {(["Moon", "Mercury", "Venus", "Mars", "Uranus", "Pluto"] as PlanetId[]).map(
-              (p) => {
-                const active = filters.oobPlanets.includes(p);
-                return (
-                  <button
-                    key={p}
-                    onClick={() => set("oobPlanets", toggleItem(filters.oobPlanets, p))}
-                    className={`px-2 py-1 rounded text-xs font-medium border cursor-pointer inline-flex items-center gap-1 ${
-                      active
-                        ? "badge-oob font-semibold"
-                        : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
-                    }`}
-                  >
-                    <PlanetGlyph planet={p} className="w-3.5 h-3.5" />
-                    <span>{p.slice(0, 3)}</span>
-                  </button>
-                );
-              }
-            )}
-          </div>
-        </div>
-
-        {/* Sect & Data Confidence */}
-        <div className="space-y-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] block">
-            Sect &amp; Confidence
-          </span>
-          <div className="flex gap-1">
-            {(["any", "day", "night"] as const).map((s) => (
-              <button
-                key={s}
-                onClick={() => set("sect", s)}
-                className={`flex-1 py-1 rounded text-xs border capitalize cursor-pointer ${
-                  filters.sect === s
-                    ? "badge-nodal font-semibold font-medium"
-                    : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)]"
-                }`}
-              >
-                {s}
-              </button>
-            ))}
-          </div>
-          <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
-            <input
-              type="checkbox"
-              checked={filters.roddenHighConfidence}
-              onChange={(e) => set("roddenHighConfidence", e.target.checked)}
-              className="rounded accent-[#3d4a63] dark:accent-[#8ea2c4]"
-            />
-            Rodden AA / A only
-          </label>
-          <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
-            <input
-              type="checkbox"
-              checked={filters.excludeUntimed}
-              onChange={(e) => set("excludeUntimed", e.target.checked)}
-              className="rounded accent-[#3d4a63] dark:accent-[#8ea2c4]"
-            />
-            Exclude untimed charts
-          </label>
-          <label
-            className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer pl-4"
-            title="Astro Gold defaults unknown birth times to 12:00 or 00:00. Charts you manually confirm in the Dossier are kept."
-          >
-            <input
-              type="checkbox"
-              checked={filters.excludeNoonMidnight}
-              onChange={(e) => set("excludeNoonMidnight", e.target.checked)}
-              className="rounded accent-[#947647] dark:accent-[#c7a670]"
-            />
-            <span>
-              Also exclude 12:00 / 00:00
-              {suspectedUntimedCount > 0 && (
-                <span className="ml-1 text-[11px] text-[#947647] dark:text-[#c7a670] font-medium">
-                  ({suspectedUntimedCount})
-                </span>
-              )}
-            </span>
-          </label>
-        </div>
-
-        {/* Lunar Phase */}
-        <div>
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] block mb-1.5">
-            Lunar Phase
-          </span>
-          <div className="flex flex-wrap gap-1">
-            {LUNAR_PHASES.map((lp) => {
-              const active = filters.lunarPhases.includes(lp);
-              return (
-                <button
-                  key={lp}
-                  onClick={() =>
-                    set("lunarPhases", toggleItem(filters.lunarPhases, lp))
-                  }
-                  className={`px-2 py-0.5 rounded text-[11px] border cursor-pointer ${
-                    active
-                      ? "badge-nodal font-semibold font-medium"
-                      : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)]"
-                  }`}
-                >
-                  {lp}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        </FilterSection>
 
         {/* Lunar Nodes Subsection */}
-        <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              Lunar Nodes (±{filters.nodalOrb}°)
-            </span>
+        <FilterSection
+          title={`Lunar Nodes (±${filters.nodalOrb}°)`}
+          defaultOpen={true}
+          hasActive={
+            filters.hasConjunctNorthNode ||
+            filters.hasConjunctSouthNode ||
+            filters.hasBending
+          }
+          headerRight={
             <div className="flex text-[10px] border border-[var(--border-hairline)] rounded overflow-hidden">
-              <button
-                onClick={() => onChangeNodeMode("mean")}
-                className={`px-1.5 py-0.5 cursor-pointer ${
-                  nodeMode === "mean"
-                    ? "bg-[#3d4a63] dark:bg-[#8ea2c4] text-white dark:text-[#111214]"
-                    : "bg-[var(--bg-surface)] text-[var(--text-secondary)]"
-                }`}
-              >
-                Mean
-              </button>
               <button
                 onClick={() => onChangeNodeMode("true")}
                 className={`px-1.5 py-0.5 cursor-pointer ${
@@ -453,9 +456,19 @@ export function FilterSidebar({
               >
                 True
               </button>
+              <button
+                onClick={() => onChangeNodeMode("mean")}
+                className={`px-1.5 py-0.5 cursor-pointer ${
+                  nodeMode === "mean"
+                    ? "bg-[#3d4a63] dark:bg-[#8ea2c4] text-white dark:text-[#111214]"
+                    : "bg-[var(--bg-surface)] text-[var(--text-secondary)]"
+                }`}
+              >
+                Mean
+              </button>
             </div>
-          </div>
-
+          }
+        >
           <div className="flex items-center gap-1 mb-2 text-[11px]">
             <span className="text-[var(--text-muted)] mr-1">Orb:</span>
             {[3, 5, 8].map((orb) => (
@@ -464,7 +477,7 @@ export function FilterSidebar({
                 onClick={() => set("nodalOrb", orb)}
                 className={`px-2 py-0.5 rounded border cursor-pointer tabular-nums ${
                   filters.nodalOrb === orb
-                    ? "badge-nodal font-semibold font-semibold"
+                    ? "badge-nodal font-semibold"
                     : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
                 }`}
               >
@@ -502,13 +515,140 @@ export function FilterSidebar({
               Planet at the Bendings (□ Nodes)
             </label>
           </div>
-        </div>
+        </FilterSection>
+
+        {/* Sect & Data Confidence */}
+        <FilterSection
+          title="Sect & Confidence"
+          defaultOpen={true}
+          hasActive={
+            filters.sect !== "any" ||
+            filters.roddenHighConfidence ||
+            filters.excludeUntimed ||
+            filters.excludeNoonMidnight
+          }
+        >
+          <div className="space-y-2">
+            <div className="flex gap-1">
+              {(["any", "day", "night"] as const).map((s) => (
+                <button
+                  key={s}
+                  onClick={() => set("sect", s)}
+                  className={`flex-1 py-1 rounded text-xs border capitalize cursor-pointer ${
+                    filters.sect === s
+                      ? "badge-nodal font-semibold"
+                      : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)]"
+                  }`}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+            <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={filters.roddenHighConfidence}
+                onChange={(e) => set("roddenHighConfidence", e.target.checked)}
+                className="rounded accent-[#3d4a63] dark:accent-[#8ea2c4]"
+              />
+              Rodden AA / A only
+            </label>
+            <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={filters.excludeUntimed}
+                onChange={(e) => set("excludeUntimed", e.target.checked)}
+                className="rounded accent-[#3d4a63] dark:accent-[#8ea2c4]"
+              />
+              Exclude untimed charts
+            </label>
+            <label
+              className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer pl-4"
+              title="Astro Gold defaults unknown birth times to 12:00 or 00:00. Charts you manually confirm in the Dossier are kept."
+            >
+              <input
+                type="checkbox"
+                checked={filters.excludeNoonMidnight}
+                onChange={(e) => set("excludeNoonMidnight", e.target.checked)}
+                className="rounded accent-[#947647] dark:accent-[#c7a670]"
+              />
+              <span>
+                Also exclude 12:00 / 00:00
+                {suspectedUntimedCount > 0 && (
+                  <span className="ml-1 text-[11px] text-[#947647] dark:text-[#c7a670] font-medium">
+                    ({suspectedUntimedCount})
+                  </span>
+                )}
+              </span>
+            </label>
+          </div>
+        </FilterSection>
+
+        {/* Out-of-Bounds */}
+        <FilterSection
+          title="Out-of-Bounds (OOB)"
+          defaultOpen={false}
+          hasActive={filters.oobPlanets.length > 0}
+        >
+          <div className="flex flex-wrap gap-1">
+            {(["Moon", "Mercury", "Venus", "Mars", "Uranus", "Pluto"] as PlanetId[]).map(
+              (p) => {
+                const active = filters.oobPlanets.includes(p);
+                return (
+                  <button
+                    key={p}
+                    onClick={() => set("oobPlanets", toggleItem(filters.oobPlanets, p))}
+                    className={`px-2 py-1 rounded text-xs font-medium border cursor-pointer inline-flex items-center gap-1 ${
+                      active
+                        ? "badge-oob font-semibold"
+                        : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+                    }`}
+                  >
+                    <PlanetGlyph planet={p} className="w-3.5 h-3.5" />
+                    <span>{p.slice(0, 3)}</span>
+                  </button>
+                );
+              }
+            )}
+          </div>
+        </FilterSection>
+
+        {/* Lunar Phase */}
+        <FilterSection
+          title="Lunar Phase"
+          defaultOpen={false}
+          hasActive={filters.lunarPhases.length > 0}
+        >
+          <div className="flex flex-wrap gap-1">
+            {LUNAR_PHASES.map((lp) => {
+              const active = filters.lunarPhases.includes(lp);
+              return (
+                <button
+                  key={lp}
+                  onClick={() =>
+                    set("lunarPhases", toggleItem(filters.lunarPhases, lp))
+                  }
+                  className={`px-2 py-0.5 rounded text-[11px] border cursor-pointer ${
+                    active
+                      ? "badge-nodal font-semibold"
+                      : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)]"
+                  }`}
+                >
+                  {lp}
+                </button>
+              );
+            })}
+          </div>
+        </FilterSection>
 
         {/* Structural Flags */}
-        <div>
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] block mb-1.5">
-            Structural Signatures
-          </span>
+        <FilterSection
+          title="Structural Signatures"
+          defaultOpen={false}
+          hasActive={
+            filters.hasStellium || filters.hasElementVoid || filters.hasAnaretic
+          }
+        >
           <div className="space-y-1.5 text-xs text-[var(--text-secondary)]">
             <label className="flex items-center gap-2 cursor-pointer">
               <input
@@ -538,34 +678,7 @@ export function FilterSidebar({
               Anaretic Planet (29°)
             </label>
           </div>
-        </div>
-
-        {/* User Tags */}
-        {availableTags.length > 0 && (
-          <div>
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] block mb-1.5">
-              Tags
-            </span>
-            <div className="flex flex-wrap gap-1">
-              {availableTags.map(({ tag, count }) => {
-                const active = filters.tags.includes(tag);
-                return (
-                  <button
-                    key={tag}
-                    onClick={() => set("tags", toggleItem(filters.tags, tag))}
-                    className={`px-2 py-0.5 rounded-full text-xs border cursor-pointer ${
-                      active
-                        ? "bg-[#1c1b19] border-[#1c1b19] text-[#f7f6f2] dark:bg-[#eae8e3] dark:border-[#eae8e3] dark:text-[#111214]"
-                        : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
-                    }`}
-                  >
-                    #{tag} <span className="opacity-60">{count}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
+        </FilterSection>
 
         {/* Save Current View */}
         {activeFilterCount > 0 && (

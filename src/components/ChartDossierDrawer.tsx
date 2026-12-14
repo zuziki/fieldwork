@@ -12,8 +12,11 @@ import {
 } from "@/lib/astro/constants";
 import {
   getActiveNorthNodeLon,
+  getConsistentEclipseLon,
+  getEffectiveRoddenRating,
   getMoon24hSpan,
   getNodalContact,
+  isBoilerplateCustomField,
   isSuspectedUntimed,
   isTimeUncertain,
 } from "@/lib/astro/chartHelpers";
@@ -25,6 +28,7 @@ interface ChartDossierDrawerProps {
   zodiacMode: ZodiacMode;
   nodeMode: NodeMode;
   nodalOrb: number;
+  stationWindowDays?: number;
   onClose: () => void;
   onUpdateChart: (id: string, patch: Partial<Pick<ChartRecord, "tags" | "notes">>) => void;
   onSetTimeStatus: (id: string, status: "untimed" | "verified") => void;
@@ -39,6 +43,7 @@ export function ChartDossierDrawer({
   zodiacMode,
   nodeMode,
   nodalOrb,
+  stationWindowDays = 3,
   onClose,
   onUpdateChart,
   onSetTimeStatus,
@@ -119,7 +124,7 @@ export function ChartDossierDrawer({
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-lg font-bold text-[var(--text-primary)]">{chart.name}</h2>
               <span className="px-1.5 py-0.5 text-[11px] font-semibold rounded bg-[var(--bg-subtle)] text-[var(--text-secondary)] border border-[var(--border-hairline)]">
-                Rodden {chart.roddenRating}
+                Rodden {getEffectiveRoddenRating(chart)}
               </span>
               {chart.untimed && (
                 <span className="px-1.5 py-0.5 text-[11px] font-medium rounded badge-rx">
@@ -539,9 +544,14 @@ export function ChartDossierDrawer({
           {/* Station Timeline (±14d) */}
           {nearbyStations.length > 0 && (
             <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">
-                Nearby Planetary Stations (±14 days)
-              </h3>
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  Nearby Planetary Stations (±14 days)
+                </h3>
+                <span className="text-[10px] text-[var(--text-muted)]">
+                  Table shows ±{stationWindowDays}d · Drawer widens to ±14d
+                </span>
+              </div>
               <div className="space-y-1.5">
                 {nearbyStations.map(({ planet, snap }) => (
                   <div
@@ -583,7 +593,11 @@ export function ChartDossierDrawer({
                       {new Date(e.prenatalSolarEclipse.ms).toISOString().slice(0, 10)} ·{" "}
                       <strong className="text-[var(--text-primary)]">
                         {formatDegree(
-                          applyZodiac(e.prenatalSolarEclipse.lon, zodiacMode, ayan)
+                          applyZodiac(
+                            getConsistentEclipseLon(e.prenatalSolarEclipse, e),
+                            zodiacMode,
+                            ayan
+                          )
                         )}
                       </strong>
                     </div>
@@ -618,7 +632,11 @@ export function ChartDossierDrawer({
                       {new Date(e.prenatalLunarEclipse.ms).toISOString().slice(0, 10)} ·{" "}
                       <strong className="text-[var(--text-primary)]">
                         {formatDegree(
-                          applyZodiac(e.prenatalLunarEclipse.lon, zodiacMode, ayan)
+                          applyZodiac(
+                            getConsistentEclipseLon(e.prenatalLunarEclipse, e),
+                            zodiacMode,
+                            ayan
+                          )
                         )}
                       </strong>
                     </div>
@@ -649,8 +667,16 @@ export function ChartDossierDrawer({
                 </div>
                 {e.prenatalSyzygy ? (
                   <div className="text-[var(--text-secondary)] tabular-nums">
-                    <div>
-                      {e.prenatalSyzygy.t === "NM" ? "Conjunctional (New Moon)" : "Preventional (Full Moon)"}
+                    <div
+                      title={
+                        e.prenatalSyzygy.t === "NM"
+                          ? "Conjunctional: traditional term for a prenatal New Moon syzygy"
+                          : "Preventional: traditional term (Latin praeventio) for a prenatal Full Moon syzygy"
+                      }
+                    >
+                      {e.prenatalSyzygy.t === "NM"
+                        ? "Conjunctional (New Moon)"
+                        : "Preventional (Full Moon)"}
                     </div>
                     <div>
                       {new Date(e.prenatalSyzygy.ms).toISOString().slice(0, 10)} ·{" "}
@@ -684,22 +710,28 @@ export function ChartDossierDrawer({
             </div>
           </div>
 
-          {/* Preserved Custom Columns */}
-          {Object.keys(chart.customFields || {}).length > 0 && (
-            <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">
-                Imported Custom Fields
-              </h3>
-              <div className="grid grid-cols-2 gap-2 text-xs bg-[var(--bg-canvas)] p-3 rounded-lg border border-[var(--border-hairline)]">
-                {Object.entries(chart.customFields).map(([k, v]) => (
-                  <div key={k}>
-                    <span className="text-[var(--text-muted)] block text-[11px]">{k}</span>
-                    <span className="text-[var(--text-primary)] font-medium">{v}</span>
-                  </div>
-                ))}
+          {/* Preserved Custom Columns (filtered to hide empty/boilerplate placeholders) */}
+          {(() => {
+            const visibleCustomFields = Object.entries(chart.customFields || {}).filter(
+              ([k, v]) => !isBoilerplateCustomField(k, v)
+            );
+            if (visibleCustomFields.length === 0) return null;
+            return (
+              <div>
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">
+                  Imported Custom Fields
+                </h3>
+                <div className="grid grid-cols-2 gap-2 text-xs bg-[var(--bg-canvas)] p-3 rounded-lg border border-[var(--border-hairline)]">
+                  {visibleCustomFields.map(([k, v]) => (
+                    <div key={k}>
+                      <span className="text-[var(--text-muted)] block text-[11px]">{k}</span>
+                      <span className="text-[var(--text-primary)] font-medium">{v}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* Research Notes */}
           <div>

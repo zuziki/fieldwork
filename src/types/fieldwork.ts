@@ -278,7 +278,9 @@ export interface FilterState {
   oobPlanets: PlanetId[];
   eclipseWindowDays: number | null; // null = off, or e.g. 7, 14, 18
   eclipseKind: "any" | "solar" | "lunar";
+  /** @deprecated Migrated to prenatalEclipseContact; kept for backward-compat with saved views */
   pseContactOnly: boolean;
+  prenatalEclipseContact: "off" | "either" | "solar" | "lunar";
   lunarPhases: LunarPhaseName[];
   prenatalSyzygyType: "any" | "NM" | "FM";
   sect: "any" | "day" | "night";
@@ -315,6 +317,7 @@ export const DEFAULT_FILTER_STATE: FilterState = {
   eclipseWindowDays: null,
   eclipseKind: "any",
   pseContactOnly: false,
+  prenatalEclipseContact: "off",
   lunarPhases: [],
   prenatalSyzygyType: "any",
   sect: "any",

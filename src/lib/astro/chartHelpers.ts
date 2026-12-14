@@ -191,3 +191,99 @@ export function getMoon24hSpan(birthDate: string): {
     changesSign: lonToSignIndex(startLon) !== lonToSignIndex(endLon),
   };
 }
+
+const ONE_DAY_MS = 86_400_000;
+
+/**
+ * When a prenatal eclipse and a prenatal lunation (syzygy / NM / FM) occur on the same
+ * lunation (within 24h), align the eclipse longitude to the exact ecliptic syzygy longitude
+ * so that PLE/PSE and SAN cards never disagree by a few arcminutes due to greatest-eclipse
+ * vs. exact-syzygy timing offset.
+ */
+export function getConsistentEclipseLon(
+  eclipse: { k: "solar" | "lunar"; ms: number; lon: number },
+  enrichment: Pick<
+    ChartRecord["enrichment"],
+    "prenatalSyzygy" | "prenatalNewMoon" | "prenatalFullMoon"
+  >
+): number {
+  const candidates =
+    eclipse.k === "lunar"
+      ? [enrichment.prenatalFullMoon, enrichment.prenatalSyzygy]
+      : [enrichment.prenatalNewMoon, enrichment.prenatalSyzygy];
+  const expectedType = eclipse.k === "lunar" ? "FM" : "NM";
+
+  for (const lun of candidates) {
+    if (lun && lun.t === expectedType && Math.abs(lun.ms - eclipse.ms) < ONE_DAY_MS) {
+      return lun.lon;
+    }
+  }
+  return eclipse.lon;
+}
+
+const BOILERPLATE_CUSTOM_VALUES: Record<string, RegExp> = {
+  SF_Description: /^(new chart file|untitled|default)$/i,
+};
+
+/**
+ * True if a custom field key/value is a known empty/boilerplate placeholder (e.g. Solar Fire's
+ * default "New Chart File" description) that should be hidden from the Dossier.
+ */
+export function isBoilerplateCustomField(key: string, value: string): boolean {
+  const trimmed = (value ?? "").trim();
+  if (!trimmed) return true;
+  const rx = BOILERPLATE_CUSTOM_VALUES[key];
+  return rx ? rx.test(trimmed) : false;
+}
+
+/**
+ * Extract a Rodden rating code from free-text source/rating strings or notes.
+ */
+export function extractRoddenRatingText(
+  sourceText?: string,
+  notesText?: string
+): ChartRecord["roddenRating"] {
+  const tryMatch = (raw: string, allowLooseLead: boolean): ChartRecord["roddenRating"] | null => {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    const upper = trimmed.toUpperCase();
+    if (["AA", "A", "B", "C", "DD", "X", "XX"].includes(upper)) {
+      return upper as ChartRecord["roddenRating"];
+    }
+    if (allowLooseLead) {
+      const lead = trimmed.match(/^(AA|DD|XX|[ABCX])(?:\s*[-:(\s]|$)/i);
+      if (lead) return lead[1].toUpperCase() as ChartRecord["roddenRating"];
+      const paren = trimmed.match(/\((AA|DD|XX|[ABCX])\)/i);
+      if (paren) return paren[1].toUpperCase() as ChartRecord["roddenRating"];
+      const doubleToken = trimmed.match(/(?:^|[\s,\-;:/])(AA|DD|XX)(?:$|[\s,\-;:/])/);
+      if (doubleToken) return doubleToken[1].toUpperCase() as ChartRecord["roddenRating"];
+    }
+    const labeled = trimmed.match(/\b(?:rodden(?:\s+rating)?|rr|rating)\s*[:=\-]?\s*(AA|DD|XX|[ABCX])\b/i);
+    if (labeled) return labeled[1].toUpperCase() as ChartRecord["roddenRating"];
+    return null;
+  };
+
+  if (sourceText) {
+    const fromSource = tryMatch(sourceText, true);
+    if (fromSource) return fromSource;
+  }
+  if (notesText) {
+    const fromNotes = tryMatch(notesText, false);
+    if (fromNotes) return fromNotes;
+  }
+  return "Unrated";
+}
+
+/**
+ * Return the chart's Rodden rating, falling back to parsing SF_Source / notes
+ * for already-imported records that were parsed before broader pattern matching.
+ */
+export function getEffectiveRoddenRating(
+  chart: Pick<ChartRecord, "roddenRating" | "customFields" | "notes">
+): ChartRecord["roddenRating"] {
+  if (chart.roddenRating && chart.roddenRating !== "Unrated") {
+    return chart.roddenRating;
+  }
+  return extractRoddenRatingText(chart.customFields?.SF_Source, chart.notes);
+}
+

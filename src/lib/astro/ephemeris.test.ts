@@ -198,4 +198,31 @@ test("chartHelpers handles surname reversal, particles, suspected untimed, nodal
   assert.ok(span.startLon >= 0 && span.startLon < 360);
 });
 
+test("PLE and Prenatal Syzygy share exact longitude on same lunation, plus Rodden & custom-field hygiene", async () => {
+  const { extractRoddenRatingText, isBoilerplateCustomField } = await import("./chartHelpers");
+
+  // Al Pacino (1940-04-25): prenatal lunar eclipse & prenatal syzygy are both 1940-04-22
+  const pacino = enrichChart({
+    birthDate: "1940-04-25",
+    birthTime: "11:02",
+    untimed: false,
+    utcOffsetMinutes: -300,
+    lat: 40.7128,
+    lon: -74.006,
+  });
+  assert.ok(pacino.prenatalLunarEclipse !== null);
+  assert.ok(pacino.prenatalSyzygy !== null);
+  assert.equal(pacino.prenatalLunarEclipse.lon, pacino.prenatalSyzygy.lon);
+
+  assert.equal(extractRoddenRatingText("Birth Certificate (AA)"), "AA");
+  assert.equal(extractRoddenRatingText("", "Notes: Rodden Rating: A"), "A");
+  assert.equal(extractRoddenRatingText("AstroDatabank DD"), "DD");
+  assert.equal(extractRoddenRatingText("Personal memory"), "Unrated");
+
+  assert.equal(isBoilerplateCustomField("SF_Description", "New Chart File"), true);
+  assert.equal(isBoilerplateCustomField("SF_Description", "Musicians Cohort"), false);
+  assert.equal(isBoilerplateCustomField("SF_Source", "   "), true);
+});
+
+
 

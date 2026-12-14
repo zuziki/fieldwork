@@ -34,7 +34,7 @@ import {
   getLunationContext,
   getPlanetStationContext,
 } from "./indices";
-import { trueNorthNode } from "./chartHelpers";
+import { getConsistentEclipseLon, trueNorthNode } from "./chartHelpers";
 
 const DAY_MS = 86_400_000;
 const DEG2RAD = Math.PI / 180;
@@ -461,13 +461,29 @@ export function enrichChart(input: EnrichChartInput): ChartEnrichment {
   // Eclipses & Prenatal Lunations
   const eclCtx = getEclipseContext(utcMs);
   const lunCtx = getLunationContext(utcMs);
+
+  // If a prenatal eclipse is the exact same lunation as the prenatal NM/FM (within 24h),
+  // align its longitude to the exact syzygy degree so PLE/PSE and SAN always match.
+  const prenatalSolarEclipse = eclCtx.prenatalSolarEclipse
+    ? {
+        ...eclCtx.prenatalSolarEclipse,
+        lon: getConsistentEclipseLon(eclCtx.prenatalSolarEclipse, lunCtx),
+      }
+    : null;
+  const prenatalLunarEclipse = eclCtx.prenatalLunarEclipse
+    ? {
+        ...eclCtx.prenatalLunarEclipse,
+        lon: getConsistentEclipseLon(eclCtx.prenatalLunarEclipse, lunCtx),
+      }
+    : null;
+
   const pseContacts = findEclipseContacts(
-    eclCtx.prenatalSolarEclipse,
+    prenatalSolarEclipse,
     planets,
     angles
   );
   const pleContacts = findEclipseContacts(
-    eclCtx.prenatalLunarEclipse,
+    prenatalLunarEclipse,
     planets,
     angles
   );
@@ -522,9 +538,9 @@ export function enrichChart(input: EnrichChartInput): ChartEnrichment {
     daysToNearestLunarEclipse: eclCtx.daysToNearestLunarEclipse,
     nearestLunarEclipse: eclCtx.nearestLunarEclipse,
     daysToNearestEclipse: eclCtx.daysToNearestEclipse,
-    prenatalSolarEclipse: eclCtx.prenatalSolarEclipse,
+    prenatalSolarEclipse,
     pseContacts,
-    prenatalLunarEclipse: eclCtx.prenatalLunarEclipse,
+    prenatalLunarEclipse,
     pleContacts,
     prenatalSyzygy: lunCtx.prenatalSyzygy,
     prenatalNewMoon: lunCtx.prenatalNewMoon,

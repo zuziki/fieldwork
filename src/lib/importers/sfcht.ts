@@ -1,4 +1,8 @@
 import { normalizeRoddenRating, type ParsedChartDraft } from "./types";
+import {
+  extractRoddenRatingText,
+  isBoilerplateCustomField,
+} from "@/lib/astro/chartHelpers";
 
 const HEADER_SIZE = 86;
 const MAIN_RECORD_SIZE = 296;
@@ -77,20 +81,6 @@ function readNotesBlock(
   }
   const notes = len > 0 ? decodeSfText(bytes.subarray(pos + 4, pos + 4 + len)) : "";
   return { notes, consumed: 4 + len };
-}
-
-function extractRoddenFromSource(sourceRating: string): ReturnType<typeof normalizeRoddenRating> {
-  if (!sourceRating) return "Unrated";
-  const trimmed = sourceRating.trim();
-  // Exact match first (e.g. "AA", "A", "B", "C", "DD", "X", "XX")
-  const direct = normalizeRoddenRating(trimmed);
-  if (direct !== "Unrated") return direct;
-  // Common Solar Fire / Astro Gold formats: "AA - Accurate", "Rodden: A", "A (from memory)"
-  const leadMatch = trimmed.match(/^(AA|DD|XX|[ABCX])(?:\s*[-:(\s]|$)/i);
-  if (leadMatch) return normalizeRoddenRating(leadMatch[1]);
-  const labeledMatch = trimmed.match(/\brodden[:\s]+(AA|DD|XX|[ABCX])\b/i);
-  if (labeledMatch) return normalizeRoddenRating(labeledMatch[1]);
-  return "Unrated";
 }
 
 function looksUntimed(
@@ -226,7 +216,7 @@ export function parseSfcht(
       importWarning = `Birth year ${year} is outside 1800–2100 eclipse/station index`;
     }
 
-    const roddenRating = extractRoddenFromSource(sourceRating);
+    const roddenRating = extractRoddenRatingText(sourceRating, mainNotes.notes);
     const untimed = looksUntimed(hour, minute, second, tzAbbrev, sourceRating, roddenRating);
     const birthTime = untimed
       ? null
@@ -239,7 +229,9 @@ export function parseSfcht(
 
     const customFields: Record<string, string> = {};
     if (sourceFilename) customFields.SF_File = sourceFilename;
-    if (description) customFields.SF_Description = description;
+    if (description && !isBoilerplateCustomField("SF_Description", description)) {
+      customFields.SF_Description = description;
+    }
     if (secondaryName) customFields.SF_Secondary_Name = secondaryName;
     if (sourceRating) customFields.SF_Source = sourceRating;
     if (tzAbbrev) customFields.SF_TZ = isLmt ? `${tzAbbrev} (LMT)` : tzAbbrev;

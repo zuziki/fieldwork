@@ -14,6 +14,8 @@ import {
   HardDriveUpload,
   EyeOff,
   ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
   Plus,
   Trash2,
   Sun,
@@ -47,6 +49,7 @@ import {
 } from "@/lib/astro/constants";
 import {
   formatDisplayName,
+  getActiveNorthNodeLon,
   getLastNameSortKey,
   isSuspectedUntimed,
   isTimeUncertain,
@@ -60,15 +63,30 @@ import { ImportModal } from "./ImportModal";
 import { SkyFinder } from "./SkyFinder";
 import { PlanetGlyph } from "./PlanetGlyph";
 
+type ExtraColumn = "syzygy" | "asc" | "mc" | "node";
+
 export function FieldworkApp() {
   const [mode, setMode] = React.useState<"workbench" | "skyfinder">("workbench");
   const [zodiacMode, setZodiacMode] = React.useState<ZodiacMode>("tropical");
-  const [nodeMode, setNodeMode] = React.useState<NodeMode>("mean");
+  const [nodeMode, setNodeMode] = React.useState<NodeMode>("true");
   const [isDark, setIsDark] = React.useState(false);
 
   React.useEffect(() => {
     setIsDark(document.documentElement.classList.contains("dark"));
+    try {
+      const savedNode = localStorage.getItem("fieldwork-node-mode");
+      if (savedNode === "mean" || savedNode === "true") {
+        setNodeMode(savedNode);
+      }
+    } catch {}
   }, []);
+
+  const handleChangeNodeMode = (next: NodeMode) => {
+    setNodeMode(next);
+    try {
+      localStorage.setItem("fieldwork-node-mode", next);
+    } catch {}
+  };
 
   const toggleTheme = () => {
     const next = !isDark;
@@ -84,6 +102,8 @@ export function FieldworkApp() {
   const [savedViews, setSavedViews] = React.useState<SavedView[]>([]);
   const [filters, setFilters] = React.useState<FilterState>(DEFAULT_FILTER_STATE);
   const [sortMode, setSortMode] = React.useState<SortMode>("name");
+  const [sortDir, setSortDir] = React.useState<"asc" | "desc">("asc");
+  const [extraCol, setExtraCol] = React.useState<ExtraColumn>("syzygy");
   const [reverseNames, setReverseNames] = React.useState(false);
 
   const [selectedChartId, setSelectedChartId] = React.useState<string | null>(null);
@@ -131,27 +151,31 @@ export function FieldworkApp() {
   const filteredCharts = React.useMemo(() => {
     const matched = filterCharts(charts, filters, zodiacMode, nodeMode);
     const sorted = [...matched];
+    const dir = sortDir === "asc" ? 1 : -1;
     if (sortMode === "lastName") {
-      sorted.sort((a, b) =>
-        getLastNameSortKey(a.name).localeCompare(getLastNameSortKey(b.name), undefined, {
-          sensitivity: "base",
-        })
+      sorted.sort(
+        (a, b) =>
+          dir *
+          getLastNameSortKey(a.name).localeCompare(getLastNameSortKey(b.name), undefined, {
+            sensitivity: "base",
+          })
       );
     } else if (sortMode === "birthDate") {
-      sorted.sort((a, b) => a.birthDate.localeCompare(b.birthDate));
+      sorted.sort((a, b) => dir * a.birthDate.localeCompare(b.birthDate));
     } else if (sortMode === "rxCount") {
       sorted.sort(
         (a, b) =>
-          b.enrichment.rxCount - a.enrichment.rxCount ||
+          dir * (a.enrichment.rxCount - b.enrichment.rxCount) ||
           a.name.localeCompare(b.name)
       );
     } else {
-      sorted.sort((a, b) =>
-        a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
+      sorted.sort(
+        (a, b) =>
+          dir * a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
       );
     }
     return sorted;
-  }, [charts, filters, zodiacMode, nodeMode, sortMode]);
+  }, [charts, filters, zodiacMode, nodeMode, sortMode, sortDir]);
 
   const activeFilterCount = React.useMemo(
     () => countActiveFilters(filters),
@@ -453,7 +477,7 @@ export function FieldworkApp() {
       <header className="h-14 shrink-0 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-[#1c1b19] dark:bg-[#272a30] text-[#c7a670] border border-transparent dark:border-[#363942] flex items-center justify-center font-bold text-sm">
+            <div className="w-7 h-7 rounded-lg bg-[#3d4a63] dark:bg-[#232936] text-[#f6f5f0] dark:text-[#9bb1d6] border border-[#2e394e]/25 dark:border-[#3b4457] flex items-center justify-center font-bold text-sm shadow-xs">
               ℞
             </div>
             <div>
@@ -466,50 +490,52 @@ export function FieldworkApp() {
             </div>
           </div>
 
-          <nav className="flex bg-[var(--bg-subtle)] p-0.5 rounded-lg text-xs font-medium">
+          <nav className="flex bg-[var(--bg-subtle)] p-0.5 rounded-lg border border-[var(--border-hairline)]/60 text-xs font-medium">
             <button
               onClick={() => setMode("workbench")}
-              className={`px-3 py-1 rounded-md flex items-center gap-1.5 cursor-pointer ${
+              className={`px-3 py-1 rounded-md flex items-center gap-1.5 cursor-pointer transition ${
                 mode === "workbench"
-                  ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm"
-                  : "text-[var(--text-secondary)]"
+                  ? "bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-sm"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >
-              <Database className="w-3.5 h-3.5" /> Collection Workbench
+              <Database className="w-3.5 h-3.5" /> Chart Database
             </button>
             <button
               onClick={() => setMode("skyfinder")}
-              className={`px-3 py-1 rounded-md flex items-center gap-1.5 cursor-pointer ${
+              className={`px-3 py-1 rounded-md flex items-center gap-1.5 cursor-pointer transition ${
                 mode === "skyfinder"
-                  ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm"
-                  : "text-[var(--text-secondary)]"
+                  ? "bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-sm"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >
-              <Compass className="w-3.5 h-3.5" /> Sky Finder
+              <Compass className="w-3.5 h-3.5" /> Ephemeris &amp; Lookup
             </button>
           </nav>
         </div>
 
         <div className="flex items-center gap-2 text-xs">
           {/* Zodiac Mode */}
-          <div className="hidden sm:flex border border-[var(--border-hairline)] rounded-md overflow-hidden">
+          <div className="hidden sm:flex bg-[var(--bg-subtle)] p-0.5 rounded-lg border border-[var(--border-hairline)]/60 font-medium">
             <button
               onClick={() => setZodiacMode("tropical")}
-              className={`px-2 py-1 cursor-pointer ${
+              className={`px-2.5 py-0.5 rounded-md cursor-pointer transition ${
                 zodiacMode === "tropical"
-                  ? "bg-[#1c1b19] text-[#f7f6f2] dark:bg-[#eae8e3] dark:text-[#111214]"
-                  : "bg-[var(--bg-surface)] text-[var(--text-secondary)]"
+                  ? "bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-sm"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
+              title="Use Tropical Zodiac (Western)"
             >
               Tropical
             </button>
             <button
               onClick={() => setZodiacMode("sidereal")}
-              className={`px-2 py-1 cursor-pointer ${
+              className={`px-2.5 py-0.5 rounded-md cursor-pointer transition ${
                 zodiacMode === "sidereal"
-                  ? "bg-[#1c1b19] text-[#f7f6f2] dark:bg-[#eae8e3] dark:text-[#111214]"
-                  : "bg-[var(--bg-surface)] text-[var(--text-secondary)]"
+                  ? "bg-[var(--bg-surface)] text-[var(--text-primary)] font-semibold shadow-sm"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
+              title="Use Sidereal Zodiac (Lahiri Ayanamsha)"
             >
               Sidereal
             </button>
@@ -526,7 +552,7 @@ export function FieldworkApp() {
                 refreshData(e.target.value);
               }}
               className="px-2 py-1 border border-[var(--border-hairline)] rounded-md bg-[var(--bg-canvas)] text-[var(--text-secondary)] max-w-44 truncate"
-              title="Switch active collection / database"
+              title="Switch active database"
             >
               {collections.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -537,7 +563,8 @@ export function FieldworkApp() {
             <button
               onClick={handleCreateCollection}
               className="p-1.5 border border-[var(--border-hairline)] hover:bg-[var(--bg-subtle)] rounded-md text-[var(--text-secondary)] cursor-pointer"
-              title="Create new separate collection / database"
+              title="Create new separate database"
+              aria-label="Create new database"
             >
               <Plus className="w-3.5 h-3.5" />
             </button>
@@ -547,9 +574,10 @@ export function FieldworkApp() {
               className="p-1.5 border border-[var(--border-hairline)] hover:bg-red-50 hover:text-red-600 hover:border-red-200 rounded-md text-[var(--text-muted)] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
               title={
                 collections.length > 1
-                  ? "Delete active collection"
-                  : "Clear all charts from this collection"
+                  ? "Delete active database"
+                  : "Clear all charts from this database"
               }
+              aria-label="Delete or clear database"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
@@ -578,7 +606,7 @@ export function FieldworkApp() {
                   );
                 }}
                 className="px-2.5 py-1.5 border border-[var(--border-hairline)] hover:bg-[var(--bg-canvas)] rounded-md font-medium text-[var(--text-secondary)] flex items-center gap-1 cursor-pointer"
-                title="Export filtered charts with all computed astronomical columns"
+                title="Export filtered charts with all computed astronomical columns as CSV"
               >
                 <Download className="w-3.5 h-3.5" /> Enriched CSV
               </button>
@@ -596,7 +624,7 @@ export function FieldworkApp() {
                   );
                 }}
                 className="hidden lg:flex px-2.5 py-1.5 border border-[var(--border-hairline)] hover:bg-[var(--bg-canvas)] rounded-md font-medium text-[var(--text-secondary)] items-center gap-1 cursor-pointer"
-                title="GDPR-safe export: strips names, cities, notes, and exact timestamps"
+                title="GDPR-safe CSV export: strips names, cities, notes, and exact timestamps"
               >
                 <EyeOff className="w-3.5 h-3.5" /> Anonymized
               </button>
@@ -606,14 +634,16 @@ export function FieldworkApp() {
           {/* Local Backup / Restore */}
           <button
             onClick={handleBackupDownload}
-            className="p-1.5 border border-[var(--border-hairline)] hover:bg-[var(--bg-canvas)] rounded-md text-[var(--text-secondary)] cursor-pointer"
-            title="Download full JSON backup"
+            className="p-1.5 border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)] rounded-md text-[var(--text-secondary)] cursor-pointer"
+            title="Export full JSON backup (all databases, tags & notes)"
+            aria-label="Export full JSON backup"
           >
             <HardDriveDownload className="w-3.5 h-3.5" />
           </button>
           <label
             className="p-1.5 border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)] rounded-md text-[var(--text-secondary)] cursor-pointer"
-            title="Restore from JSON backup"
+            title="Restore database from JSON backup file"
+            aria-label="Restore from JSON backup"
           >
             <HardDriveUpload className="w-3.5 h-3.5" />
             <input
@@ -631,7 +661,7 @@ export function FieldworkApp() {
             onClick={toggleTheme}
             className="p-1.5 border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)] rounded-md text-[var(--text-secondary)] cursor-pointer"
             title={isDark ? "Switch to Light Mode (Paper)" : "Switch to Dark Mode (Obsidian)"}
-            aria-label="Toggle color theme"
+            aria-label={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
           >
             {isDark ? <Sun className="w-3.5 h-3.5 text-[#c7a670]" /> : <Moon className="w-3.5 h-3.5" />}
           </button>
@@ -653,7 +683,7 @@ export function FieldworkApp() {
             filters={filters}
             onChange={setFilters}
             nodeMode={nodeMode}
-            onChangeNodeMode={setNodeMode}
+            onChangeNodeMode={handleChangeNodeMode}
             availableTags={availableTags}
             savedViews={savedViews}
             onSaveView={handleSaveView}
@@ -742,29 +772,51 @@ export function FieldworkApp() {
               <div className="flex-1 flex flex-col overflow-hidden">
                 {/* Sort & Name Display Toolbar */}
                 <div className="px-4 py-1.5 bg-[var(--bg-canvas)] border-b border-[var(--border-hairline)] flex items-center justify-between gap-3 text-xs">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5">
                     <ArrowUpDown className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                     <span className="text-[var(--text-muted)]">Sort:</span>
                     <select
                       value={sortMode}
-                      onChange={(e) => setSortMode(e.target.value as SortMode)}
+                      onChange={(e) => {
+                        const next = e.target.value as SortMode;
+                        setSortMode(next);
+                        setSortDir(next === "rxCount" ? "desc" : "asc");
+                      }}
                       className="px-2 py-0.5 text-xs border border-[var(--border-hairline)] rounded bg-[var(--bg-surface)] text-[var(--text-primary)] font-medium"
                     >
-                      <option value="name">First Name (A–Z)</option>
-                      <option value="lastName">Last Name (A–Z)</option>
+                      <option value="name">First Name</option>
+                      <option value="lastName">Last Name</option>
                       <option value="birthDate">Birth Date</option>
-                      <option value="rxCount">Rx Count (High→Low)</option>
+                      <option value="rxCount">Rx Count</option>
                     </select>
+
+                    <button
+                      onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
+                      className="p-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-[var(--text-secondary)] cursor-pointer"
+                      title={
+                        sortDir === "asc"
+                          ? "Ascending (click to reverse)"
+                          : "Descending (click to reverse)"
+                      }
+                      aria-label="Toggle sort direction"
+                    >
+                      {sortDir === "asc" ? (
+                        <ArrowUp className="w-3.5 h-3.5" />
+                      ) : (
+                        <ArrowDown className="w-3.5 h-3.5" />
+                      )}
+                    </button>
 
                     <button
                       onClick={() => {
                         const next = !reverseNames;
                         setReverseNames(next);
                         setSortMode(next ? "lastName" : "name");
+                        setSortDir("asc");
                       }}
                       className={`px-2 py-0.5 rounded border text-xs font-medium transition cursor-pointer ${
                         reverseNames
-                          ? "bg-[#1c1b19] border-[#1c1b19] text-[#f7f6f2] dark:bg-[#eae8e3] dark:border-[#eae8e3] dark:text-[#111214]"
+                          ? "bg-[#3d4a63] border-[#3d4a63] text-white dark:bg-[#8ea2c4] dark:border-[#8ea2c4] dark:text-[#111214]"
                           : "bg-[var(--bg-surface)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
                       }`}
                       title="Reverse display order to 'Last, First' and sort by last name"
@@ -781,7 +833,7 @@ export function FieldworkApp() {
                 </div>
 
                 {/* Table Header */}
-                <div className="grid grid-cols-[32px_1.5fr_95px_115px_115px_52px_1.4fr_1.1fr_100px] gap-2 px-4 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border-hairline)] text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                <div className="grid grid-cols-[32px_1.5fr_95px_115px_115px_52px_1.4fr_1.1fr_112px] gap-2 px-4 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border-hairline)] text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] items-center">
                   <div>
                     <input
                       type="checkbox"
@@ -803,9 +855,26 @@ export function FieldworkApp() {
                   <div>Sun</div>
                   <div>Moon</div>
                   <div className="text-center">Rx #</div>
-                  <div>Retrogrades &amp; Stations (±{filters.stationWindowDays}d)</div>
+                  <div
+                    className="cursor-help"
+                    title={`Table shows stations within ±${filters.stationWindowDays}d (adjusted via the sidebar slider). Click any chart to inspect ±14d stations and retrograde shadow periods.`}
+                  >
+                    Retrogrades &amp; Stations (±{filters.stationWindowDays}d)
+                  </div>
                   <div>Eclipse / OOB</div>
-                  <div className="text-right">Syzygy</div>
+                  <div className="text-right">
+                    <select
+                      value={extraCol}
+                      onChange={(e) => setExtraCol(e.target.value as ExtraColumn)}
+                      className="bg-transparent text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer text-right focus:outline-none"
+                      title="Swap last column between Prenatal Syzygy, Ascendant, Midheaven, or North Node"
+                    >
+                      <option value="syzygy">Syzygy</option>
+                      <option value="asc">Ascendant</option>
+                      <option value="mc">Midheaven</option>
+                      <option value="node">North Node</option>
+                    </select>
+                  </div>
                 </div>
 
                 <div ref={tableParentRef} className="flex-1 overflow-y-auto">
@@ -847,7 +916,7 @@ export function FieldworkApp() {
                             transform: `translateY(${vRow.start}px)`,
                           }}
                           onClick={() => setSelectedChartId(c.id)}
-                          className="grid grid-cols-[32px_1.5fr_95px_115px_115px_52px_1.4fr_1.1fr_100px] gap-2 px-4 items-center border-b border-[var(--border-hairline)]/70 hover:bg-[var(--bg-hover)]/60 cursor-pointer text-xs tabular-nums"
+                          className="grid grid-cols-[32px_1.5fr_95px_115px_115px_52px_1.4fr_1.1fr_112px] gap-2 px-4 items-center border-b border-[var(--border-hairline)]/70 hover:bg-[var(--bg-hover)]/60 cursor-pointer text-xs tabular-nums"
                         >
                           <div onClick={(ev) => ev.stopPropagation()}>
                             <input
@@ -964,8 +1033,9 @@ export function FieldworkApp() {
                             })()}
                           </div>
                           <div className="text-right font-mono text-[11px] text-[var(--text-muted)]">
-                            {e.prenatalSyzygy
-                              ? `${e.prenatalSyzygy.t} ${formatDegree(
+                            {extraCol === "syzygy" ? (
+                              e.prenatalSyzygy ? (
+                                `${e.prenatalSyzygy.t} ${formatDegree(
                                   applyZodiac(
                                     e.prenatalSyzygy.lon,
                                     zodiacMode,
@@ -973,7 +1043,37 @@ export function FieldworkApp() {
                                   ),
                                   true
                                 )}`
-                              : "—"}
+                              ) : (
+                                "—"
+                              )
+                            ) : extraCol === "asc" ? (
+                              e.angles && !c.untimed ? (
+                                formatDegree(
+                                  applyZodiac(e.angles.asc, zodiacMode, e.lahiriAyanamsha),
+                                  true
+                                )
+                              ) : (
+                                "—"
+                              )
+                            ) : extraCol === "mc" ? (
+                              e.angles && !c.untimed ? (
+                                formatDegree(
+                                  applyZodiac(e.angles.mc, zodiacMode, e.lahiriAyanamsha),
+                                  true
+                                )
+                              ) : (
+                                "—"
+                              )
+                            ) : (
+                              `☊ ${formatDegree(
+                                applyZodiac(
+                                  getActiveNorthNodeLon(e, nodeMode),
+                                  zodiacMode,
+                                  e.lahiriAyanamsha
+                                ),
+                                true
+                              )}`
+                            )}
                           </div>
                         </div>
                       );
@@ -991,6 +1091,7 @@ export function FieldworkApp() {
         zodiacMode={zodiacMode}
         nodeMode={nodeMode}
         nodalOrb={filters.nodalOrb}
+        stationWindowDays={filters.stationWindowDays}
         onClose={() => setSelectedChartId(null)}
         onUpdateChart={handleUpdateChart}
         onSetTimeStatus={handleSetTimeStatus}
