@@ -2,33 +2,33 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --bg-canvas: #f7f6f2;
+  --bg-canvas: #f6f5f0;
   --bg-surface: #ffffff;
-  --bg-subtle: #f0efea;
-  --bg-hover: #eae8e1;
-  --border-hairline: #e4e1d8;
-  --border-strong: #d3cfc3;
-  --text-primary: #1c1b19;
-  --text-secondary: #57544e;
-  --text-muted: #858179;
-  --accent: #3d4a63;
-  --accent-hover: #2e394e;
-  --brass: #947647;
+  --bg-subtle: #eeece5;
+  --bg-hover: #e5e2d9;
+  --border-hairline: #d8d4c8;
+  --border-strong: #bdb7a8;
+  --text-primary: #141311;
+  --text-secondary: #37342f;
+  --text-muted: #5c5850;
+  --accent: #33425c;
+  --accent-hover: #253147;
+  --brass: #7d5b20;
 }
 
 .dark {
   --bg-canvas: #111214;
   --bg-surface: #18191c;
-  --bg-subtle: #202227;
-  --bg-hover: #272a30;
-  --border-hairline: #282a30;
-  --border-strong: #363942;
-  --text-primary: #eae8e3;
-  --text-secondary: #a6a39b;
-  --text-muted: #74716b;
-  --accent: #8ea2c4;
-  --accent-hover: #a3b5d4;
-  --brass: #c7a670;
+  --bg-subtle: #22242a;
+  --bg-hover: #2b2e36;
+  --border-hairline: #343740;
+  --border-strong: #484c58;
+  --text-primary: #f5f4f0;
+  --text-secondary: #d8d5cd;
+  --text-muted: #aba79e;
+  --accent: #9bb1d6;
+  --accent-hover: #b4c6e3;
+  --brass: #f0cc80;
 }
 
 @layer base {
@@ -47,64 +47,76 @@
     background-color: var(--bg-canvas);
     color: var(--text-primary);
   }
+
+  input,
+  select,
+  textarea {
+    color: var(--text-primary);
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--text-muted);
+    opacity: 0.9;
+  }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Subdued Observatory Tonal Badges */
+/* High-Legibility Observatory Tonal Badges */
 .badge-rx {
-  background-color: #f7f1e3;
-  color: #7d5e29;
-  border: 1px solid #e8dab8;
+  background-color: #f6ebd1;
+  color: #694912;
+  border: 1px solid #d6b877;
 }
 .dark .badge-rx {
-  background-color: rgba(199, 166, 112, 0.14);
-  color: #dfc08a;
-  border: 1px solid rgba(199, 166, 112, 0.28);
+  background-color: rgba(217, 174, 95, 0.22);
+  color: #f6d894;
+  border: 1px solid rgba(217, 174, 95, 0.48);
 }
 
 .badge-station {
-  background-color: #f8ecea;
-  color: #8e4137;
-  border: 1px solid #e8cfcb;
+  background-color: #f7e2de;
+  color: #7d2920;
+  border: 1px solid #d9a69e;
 }
 .dark .badge-station {
-  background-color: rgba(212, 118, 106, 0.14);
-  color: #e69b91;
-  border: 1px solid rgba(212, 118, 106, 0.28);
+  background-color: rgba(224, 118, 104, 0.22);
+  color: #fab8ae;
+  border: 1px solid rgba(224, 118, 104, 0.48);
 }
 
 .badge-eclipse {
-  background-color: #f1eef6;
-  color: #574573;
-  border: 1px solid #ddd6e8;
+  background-color: #ebe4f5;
+  color: #473166;
+  border: 1px solid #c1b1db;
 }
 .dark .badge-eclipse {
-  background-color: rgba(166, 143, 204, 0.14);
-  color: #c7b5e6;
-  border: 1px solid rgba(166, 143, 204, 0.28);
+  background-color: rgba(176, 148, 224, 0.22);
+  color: #ddd0f7;
+  border: 1px solid rgba(176, 148, 224, 0.48);
 }
 
 .badge-oob {
-  background-color: #eaf3f0;
-  color: #2f6357;
-  border: 1px solid #cce0d9;
+  background-color: #dff0ea;
+  color: #1c5245;
+  border: 1px solid #9ec9bb;
 }
 .dark .badge-oob {
-  background-color: rgba(110, 173, 156, 0.14);
-  color: #95cfc0;
-  border: 1px solid rgba(110, 173, 156, 0.28);
+  background-color: rgba(102, 186, 163, 0.22);
+  color: #b3e8d9;
+  border: 1px solid rgba(102, 186, 163, 0.48);
 }
 
 .badge-nodal {
-  background-color: #eceff5;
-  color: #394a6b;
-  border: 1px solid #d4dceb;
+  background-color: #e3e9f4;
+  color: #263a5e;
+  border: 1px solid #aebfd9;
 }
 .dark .badge-nodal {
-  background-color: rgba(142, 162, 196, 0.15);
-  color: #b0c2e0;
-  border: 1px solid rgba(142, 162, 196, 0.28);
+  background-color: rgba(142, 172, 219, 0.22);
+  color: #cdddf7;
+  border: 1px solid rgba(142, 172, 219, 0.48);
 }
