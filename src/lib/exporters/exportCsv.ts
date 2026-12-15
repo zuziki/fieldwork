@@ -6,6 +6,13 @@ import {
   formatDegree,
   lonToSign,
 } from "@/lib/astro/constants";
+import {
+  getConsistentEclipseLon,
+  getEffectiveEclipseContacts,
+  getEffectiveRoddenRating,
+} from "@/lib/astro/chartHelpers";
+import { getElementModalityProfile } from "@/lib/astro/aspectPatterns";
+import { getChartDignities } from "@/lib/astro/aspectsAndDignities";
 
 function formatStationSummary(chart: ChartRecord, windowDays = 3): string {
   const hits: string[] = [];
@@ -43,13 +50,17 @@ export function buildEnrichedCsv(
     const pse = e.prenatalSolarEclipse;
     const ple = e.prenatalLunarEclipse;
     const syz = e.prenatalSyzygy;
+    const effectiveRodden = getEffectiveRoddenRating(c);
+    const pseContacts = getEffectiveEclipseContacts(c, "solar");
+    const balance = getElementModalityProfile(e, zodiacMode);
+    const dignities = getChartDignities(c, zodiacMode);
 
     const base: Record<string, string | number> = anonymize
       ? {
           Subject_ID: `SUBJ-${String(idx + 1).padStart(4, "0")}`,
           Birth_Year: c.birthDate.slice(0, 4),
           Untimed: c.untimed ? "Yes" : "No",
-          Rodden_Rating: c.roddenRating,
+          Rodden_Rating: effectiveRodden,
           Tags: c.tags.join(", "),
         }
       : {
@@ -59,7 +70,7 @@ export function buildEnrichedCsv(
           UTC_Offset_Min: c.utcOffsetMinutes,
           City: c.city || "",
           Country: c.country || "",
-          Rodden_Rating: c.roddenRating,
+          Rodden_Rating: effectiveRodden,
           Tags: c.tags.join(", "),
           Notes: c.notes,
         };
@@ -82,23 +93,27 @@ export function buildEnrichedCsv(
         e.daysToNearestEclipse !== null ? e.daysToNearestEclipse : "",
       Prenatal_Solar_Eclipse: pse
         ? `${new Date(pse.ms).toISOString().slice(0, 10)} (${formatDegree(
-            applyZodiac(pse.lon, zodiacMode, e.lahiriAyanamsha)
+            applyZodiac(getConsistentEclipseLon(pse, e), zodiacMode, e.lahiriAyanamsha)
           )})`
         : "",
       PSE_Saros: pse ? pse.saros : "",
-      PSE_Natal_Contacts: e.pseContacts
+      PSE_Natal_Contacts: pseContacts
         .map((ct) => `${ct.aspect === "conjunction" ? "☌" : "☍"} ${ct.target} (${ct.orb}°)`)
         .join("; "),
       Prenatal_Lunar_Eclipse: ple
         ? `${new Date(ple.ms).toISOString().slice(0, 10)} (${formatDegree(
-            applyZodiac(ple.lon, zodiacMode, e.lahiriAyanamsha)
+            applyZodiac(getConsistentEclipseLon(ple, e), zodiacMode, e.lahiriAyanamsha)
           )})`
         : "",
       Prenatal_Syzygy: syz
         ? `${syz.t} ${formatDegree(applyZodiac(syz.lon, zodiacMode, e.lahiriAyanamsha))}`
         : "",
       Stellium_Signs: e.stelliumSigns.join(", "),
-      Element_Voids: e.elementVoids.join(", "),
+      Missing_Elements: balance.missingElements.join(", "),
+      Missing_Modalities: balance.missingModalities.join(", "),
+      Mutual_Receptions: dignities.mutualReceptions
+        .map((mr) => `${mr.planetA}↔${mr.planetB} (${mr.kind})`)
+        .join("; "),
     };
 
     if (!anonymize) {

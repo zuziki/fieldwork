@@ -7,37 +7,45 @@ import {
   computeCohortStats,
   type BaselineMode,
 } from "@/lib/stats/cohortStats";
-import { isSuspectedUntimed } from "@/lib/astro/chartHelpers";
+import { deduplicateCharts, isSuspectedUntimed } from "@/lib/astro/chartHelpers";
 
 interface CohortStatsPanelProps {
   filtered: ChartRecord[];
   allCharts: ChartRecord[];
+  onRemoveDuplicates?: () => void;
 }
 
-export function CohortStatsPanel({ filtered, allCharts }: CohortStatsPanelProps) {
+export function CohortStatsPanel({
+  filtered,
+  allCharts,
+  onRemoveDuplicates,
+}: CohortStatsPanelProps) {
   const [expanded, setExpanded] = React.useState(false);
   const [baselineMode, setBaselineMode] = React.useState<BaselineMode>("astronomical");
   const [outliersOnly, setOutliersOnly] = React.useState(false);
 
+  const dedupFiltered = React.useMemo(() => deduplicateCharts(filtered), [filtered]);
+  const dedupAll = React.useMemo(() => deduplicateCharts(allCharts), [allCharts]);
+
   const avgRx = React.useMemo(() => {
-    if (filtered.length === 0) return 0;
-    const sum = filtered.reduce((acc, c) => acc + c.enrichment.rxCount, 0);
-    return Number((sum / filtered.length).toFixed(2));
-  }, [filtered]);
+    if (dedupFiltered.unique.length === 0) return 0;
+    const sum = dedupFiltered.unique.reduce((acc, c) => acc + c.enrichment.rxCount, 0);
+    return Number((sum / dedupFiltered.unique.length).toFixed(2));
+  }, [dedupFiltered]);
 
   const timedCount = React.useMemo(
-    () => filtered.filter((c) => !c.untimed).length,
-    [filtered]
+    () => dedupFiltered.unique.filter((c) => !c.untimed).length,
+    [dedupFiltered]
   );
 
   const suspectedCount = React.useMemo(
-    () => filtered.filter((c) => isSuspectedUntimed(c)).length,
-    [filtered]
+    () => dedupFiltered.unique.filter((c) => isSuspectedUntimed(c)).length,
+    [dedupFiltered]
   );
 
   const stats = React.useMemo(() => {
-    if (!expanded || filtered.length === 0) return [];
-    const rows = computeCohortStats(filtered, allCharts, baselineMode);
+    if (!expanded || dedupFiltered.unique.length === 0) return [];
+    const rows = computeCohortStats(dedupFiltered.unique, dedupAll.unique, baselineMode);
     if (outliersOnly) {
       return [...rows]
         .filter((r) => r.observedCount > 0)
@@ -45,20 +53,31 @@ export function CohortStatsPanel({ filtered, allCharts }: CohortStatsPanelProps)
         .slice(0, 8);
     }
     return rows;
-  }, [expanded, filtered, allCharts, baselineMode, outliersOnly]);
+  }, [expanded, dedupFiltered, dedupAll, baselineMode, outliersOnly]);
 
-  const canUseInternal = filtered.length < allCharts.length && filtered.length > 0;
+  const canUseInternal =
+    dedupFiltered.unique.length < dedupAll.unique.length &&
+    dedupFiltered.unique.length > 0;
 
   return (
     <div className="border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]">
       <div className="px-4 py-2 flex items-center justify-between gap-4 text-xs">
-        <div className="flex items-center gap-4 flex-wrap">
+        <div className="flex items-center gap-3.5 flex-wrap">
           <span className="font-semibold text-[var(--text-primary)] tabular-nums">
             {filtered.length.toLocaleString()}{" "}
             <span className="font-normal text-[var(--text-muted)]">
               of {allCharts.length.toLocaleString()} charts
             </span>
           </span>
+          {dedupFiltered.duplicateCount > 0 && (
+            <span
+              className="text-[11px] text-[#947647] dark:text-[#c7a670] tabular-nums"
+              title="Stats count each unique chart only once; duplicate entries are automatically excluded from statistical calculations"
+            >
+              ({dedupFiltered.unique.length.toLocaleString()} unique in stats ·{" "}
+              {dedupFiltered.duplicateCount} dup{dedupFiltered.duplicateCount === 1 ? "" : "s"} excluded)
+            </span>
+          )}
           <span className="text-[var(--text-muted)]">|</span>
           <span className="text-[var(--text-secondary)] tabular-nums">
             Timed: <strong className="text-[var(--text-primary)]">{timedCount}</strong>
@@ -71,11 +90,20 @@ export function CohortStatsPanel({ filtered, allCharts }: CohortStatsPanelProps)
           <span className="text-[var(--text-secondary)] tabular-nums">
             Avg Rx: <strong className="text-[#947647] dark:text-[#c7a670]">{avgRx}</strong>
           </span>
+          {dedupAll.duplicateCount > 0 && onRemoveDuplicates && (
+            <button
+              onClick={onRemoveDuplicates}
+              className="px-2 py-0.5 rounded border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-subtle)] text-[11px] font-medium text-[var(--text-secondary)] cursor-pointer"
+              title="Merge tags/notes from duplicate entries and remove extra copies from this database"
+            >
+              Clean {dedupAll.duplicateCount} duplicate{dedupAll.duplicateCount === 1 ? "" : "s"}
+            </button>
+          )}
         </div>
 
         <button
           onClick={() => setExpanded((v) => !v)}
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded border border-[var(--border-hairline)] hover:bg-[var(--bg-canvas)] text-[var(--text-secondary)] font-medium cursor-pointer"
+          className="flex items-center gap-1.5 px-2.5 py-1 rounded border border-[var(--border-hairline)] hover:bg-[var(--bg-canvas)] text-[var(--text-secondary)] font-medium cursor-pointer shrink-0"
         >
           <BarChart3 className="w-3.5 h-3.5 text-[#3d4a63] dark:text-[#8ea2c4]" />
           Subset Statistics
@@ -130,10 +158,10 @@ export function CohortStatsPanel({ filtered, allCharts }: CohortStatsPanelProps)
               </button>
             </div>
 
-            {filtered.length < 30 && (
+            {dedupFiltered.unique.length < 30 && (
               <span className="text-[11px] text-[#947647] dark:text-[#c7a670] flex items-center gap-1">
                 <AlertTriangle className="w-3.5 h-3.5" />
-                Low sample size (n = {filtered.length} &lt; 30) — exploratory only
+                Low sample size (n = {dedupFiltered.unique.length} &lt; 30) — exploratory only
               </span>
             )}
           </div>

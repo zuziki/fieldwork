@@ -3,19 +3,24 @@
 import React from "react";
 import { RotateCcw, Bookmark, Trash2, Search, ChevronDown, ChevronRight } from "lucide-react";
 import type {
+  AsteroidId,
+  EssentialDignity,
   FilterState,
   LunarPhaseName,
   NodeMode,
   PlanetId,
   RetrogradePlanetId,
   SavedView,
+  TraditionalPlanetId,
 } from "@/types/fieldwork";
 import { DEFAULT_FILTER_STATE } from "@/types/fieldwork";
-import { RETROGRADE_PLANETS } from "@/lib/astro/constants";
+import { ALL_PLANETS, RETROGRADE_PLANETS } from "@/lib/astro/constants";
 import {
   ASPECT_ORB_CONFIGS,
   type AspectOrbPreset,
 } from "@/lib/astro/aspectPatterns";
+import { TRADITIONAL_PLANETS } from "@/lib/astro/aspectsAndDignities";
+import { ASTEROID_IDS } from "@/lib/astro/asteroids";
 import { PlanetGlyph } from "./PlanetGlyph";
 
 interface FilterSidebarProps {
@@ -23,6 +28,8 @@ interface FilterSidebarProps {
   onChange: (next: FilterState) => void;
   nodeMode: NodeMode;
   onChangeNodeMode: (mode: NodeMode) => void;
+  includeAsteroids: boolean;
+  onChangeIncludeAsteroids: (next: boolean) => void;
   availableTags: { tag: string; count: number }[];
   savedViews: SavedView[];
   onSaveView: (name: string) => void;
@@ -96,6 +103,8 @@ export function FilterSidebar({
   onChange,
   nodeMode,
   onChangeNodeMode,
+  includeAsteroids,
+  onChangeIncludeAsteroids,
   availableTags,
   savedViews,
   onSaveView,
@@ -116,6 +125,11 @@ export function FilterSidebar({
       ? "solar"
       : "off";
 
+  const isDeclinationAspect =
+    filters.aspectKind === "parallel" ||
+    filters.aspectKind === "contraparallel" ||
+    filters.aspectKind === "any-declination";
+
   return (
     <aside className="w-72 shrink-0 border-r border-[var(--border-hairline)] bg-[var(--bg-surface)] flex flex-col h-full overflow-y-auto">
       <div className="p-3 border-b border-[var(--border-hairline)] flex items-center justify-between sticky top-0 bg-[var(--bg-surface)] z-10">
@@ -132,8 +146,8 @@ export function FilterSidebar({
         )}
       </div>
 
-      <div className="p-3 space-y-3.5 text-sm">
-        {/* Search */}
+      <div className="p-3 space-y-3 text-sm">
+        {/* 1. Search */}
         <div>
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-2.5 top-2.5" />
@@ -147,7 +161,7 @@ export function FilterSidebar({
           </div>
         </div>
 
-        {/* Saved Views */}
+        {/* 2. Saved Views */}
         {savedViews.length > 0 && (
           <FilterSection title="Saved Views" defaultOpen={true}>
             <div className="space-y-1">
@@ -157,7 +171,7 @@ export function FilterSidebar({
                   className="flex items-center justify-between group rounded px-2 py-1 hover:bg-[var(--bg-subtle)]"
                 >
                   <button
-                    onClick={() => onChange(v.filters)}
+                    onClick={() => onChange({ ...DEFAULT_FILTER_STATE, ...v.filters })}
                     className="text-xs text-[var(--text-secondary)] font-medium truncate text-left flex items-center gap-1.5 cursor-pointer"
                   >
                     <Bookmark className="w-3 h-3 text-[#5b6478] dark:text-[#8ea2c4] shrink-0" />
@@ -176,7 +190,7 @@ export function FilterSidebar({
           </FilterSection>
         )}
 
-        {/* User Tags — pinned near top for quick database slicing */}
+        {/* 3. Tags */}
         {availableTags.length > 0 && (
           <FilterSection
             title="Tags"
@@ -204,7 +218,74 @@ export function FilterSidebar({
           </FilterSection>
         )}
 
-        {/* Retrograde Planets */}
+        {/* 4. Sect & Data Confidence */}
+        <FilterSection
+          title="Sect & Data Confidence"
+          defaultOpen={true}
+          hasActive={
+            filters.sect !== "any" ||
+            filters.roddenHighConfidence ||
+            filters.excludeUntimed ||
+            filters.excludeNoonMidnight
+          }
+        >
+          <div className="space-y-2">
+            <div className="flex gap-1">
+              {(["any", "day", "night"] as const).map((s) => (
+                <button
+                  key={s}
+                  onClick={() => set("sect", s)}
+                  className={`flex-1 py-1 rounded text-xs border capitalize cursor-pointer ${
+                    filters.sect === s
+                      ? "badge-nodal font-semibold"
+                      : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)]"
+                  }`}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+            <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={filters.roddenHighConfidence}
+                onChange={(e) => set("roddenHighConfidence", e.target.checked)}
+                className="rounded accent-[#3d4a63] dark:accent-[#8ea2c4]"
+              />
+              Rodden AA / A only
+            </label>
+            <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={filters.excludeUntimed}
+                onChange={(e) => set("excludeUntimed", e.target.checked)}
+                className="rounded accent-[#3d4a63] dark:accent-[#8ea2c4]"
+              />
+              Exclude untimed charts
+            </label>
+            <label
+              className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer pl-4"
+              title="Astro Gold defaults unknown birth times to 12:00 or 00:00. Charts you manually confirm in the Inspect Drawer are kept."
+            >
+              <input
+                type="checkbox"
+                checked={filters.excludeNoonMidnight}
+                onChange={(e) => set("excludeNoonMidnight", e.target.checked)}
+                className="rounded accent-[#947647] dark:accent-[#c7a670]"
+              />
+              <span>
+                Also exclude 12:00 / 00:00
+                {suspectedUntimedCount > 0 && (
+                  <span className="ml-1 text-[11px] text-[#947647] dark:text-[#c7a670] font-medium">
+                    ({suspectedUntimedCount})
+                  </span>
+                )}
+              </span>
+            </label>
+          </div>
+        </FilterSection>
+
+        {/* 5. Retrograde Planets */}
         <FilterSection
           title="Retrograde (℞)"
           defaultOpen={true}
@@ -300,7 +381,7 @@ export function FilterSidebar({
           </div>
         </FilterSection>
 
-        {/* Stationary Planets */}
+        {/* 6. Stationary Planets */}
         <FilterSection
           title={`Stationary (±${filters.stationWindowDays}d)`}
           defaultOpen={true}
@@ -350,7 +431,7 @@ export function FilterSidebar({
           </div>
         </FilterSection>
 
-        {/* Eclipses & Prenatal Lunations */}
+        {/* 7. Eclipses & Prenatal Lunations */}
         <FilterSection
           title="Eclipses & Prenatal Lunations"
           defaultOpen={true}
@@ -461,7 +542,7 @@ export function FilterSidebar({
           </div>
         </FilterSection>
 
-        {/* Lunar Nodes Subsection */}
+        {/* 8. Lunar Nodes */}
         <FilterSection
           title={`Lunar Nodes (±${filters.nodalOrb}°)`}
           defaultOpen={true}
@@ -552,131 +633,165 @@ export function FilterSidebar({
           </div>
         </FilterSection>
 
-        {/* Sect & Data Confidence */}
+        {/* 9. Major Aspects & Declinations (+ Unaspected Planets) */}
         <FilterSection
-          title="Sect & Confidence"
-          defaultOpen={true}
+          title="Aspects & Declinations"
+          defaultOpen={false}
           hasActive={
-            filters.sect !== "any" ||
-            filters.roddenHighConfidence ||
-            filters.excludeUntimed ||
-            filters.excludeNoonMidnight
+            (filters.aspectKind && filters.aspectKind !== "off") ||
+            (filters.unaspectedPlanet && filters.unaspectedPlanet !== "off")
           }
         >
-          <div className="space-y-2">
-            <div className="flex gap-1">
-              {(["any", "day", "night"] as const).map((s) => (
-                <button
-                  key={s}
-                  onClick={() => set("sect", s)}
-                  className={`flex-1 py-1 rounded text-xs border capitalize cursor-pointer ${
-                    filters.sect === s
-                      ? "badge-nodal font-semibold"
-                      : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)]"
-                  }`}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-            <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={filters.roddenHighConfidence}
-                onChange={(e) => set("roddenHighConfidence", e.target.checked)}
-                className="rounded accent-[#3d4a63] dark:accent-[#8ea2c4]"
-              />
-              Rodden AA / A only
-            </label>
-            <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={filters.excludeUntimed}
-                onChange={(e) => set("excludeUntimed", e.target.checked)}
-                className="rounded accent-[#3d4a63] dark:accent-[#8ea2c4]"
-              />
-              Exclude untimed charts
-            </label>
-            <label
-              className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer pl-4"
-              title="Astro Gold defaults unknown birth times to 12:00 or 00:00. Charts you manually confirm in the Dossier are kept."
-            >
-              <input
-                type="checkbox"
-                checked={filters.excludeNoonMidnight}
-                onChange={(e) => set("excludeNoonMidnight", e.target.checked)}
-                className="rounded accent-[#947647] dark:accent-[#c7a670]"
-              />
-              <span>
-                Also exclude 12:00 / 00:00
-                {suspectedUntimedCount > 0 && (
-                  <span className="ml-1 text-[11px] text-[#947647] dark:text-[#c7a670] font-medium">
-                    ({suspectedUntimedCount})
-                  </span>
-                )}
-              </span>
-            </label>
-          </div>
-        </FilterSection>
-
-        {/* Out-of-Bounds */}
-        <FilterSection
-          title="Out-of-Bounds (OOB)"
-          defaultOpen={false}
-          hasActive={filters.oobPlanets.length > 0}
-        >
-          <div className="flex flex-wrap gap-1">
-            {(["Moon", "Mercury", "Venus", "Mars", "Uranus", "Pluto"] as PlanetId[]).map(
-              (p) => {
-                const active = filters.oobPlanets.includes(p);
-                return (
-                  <button
-                    key={p}
-                    onClick={() => set("oobPlanets", toggleItem(filters.oobPlanets, p))}
-                    className={`px-2 py-1 rounded text-xs font-medium border cursor-pointer inline-flex items-center gap-1 ${
-                      active
-                        ? "badge-oob font-semibold"
-                        : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
-                    }`}
-                  >
-                    <PlanetGlyph planet={p} className="w-3.5 h-3.5" />
-                    <span>{p.slice(0, 3)}</span>
-                  </button>
-                );
-              }
-            )}
-          </div>
-        </FilterSection>
-
-        {/* Lunar Phase */}
-        <FilterSection
-          title="Lunar Phase"
-          defaultOpen={false}
-          hasActive={filters.lunarPhases.length > 0}
-        >
-          <div className="flex flex-wrap gap-1">
-            {LUNAR_PHASES.map((lp) => {
-              const active = filters.lunarPhases.includes(lp);
-              return (
-                <button
-                  key={lp}
-                  onClick={() =>
-                    set("lunarPhases", toggleItem(filters.lunarPhases, lp))
+          <div className="space-y-2.5 text-xs">
+            <div className="space-y-1.5">
+              <div className="text-[11px] text-[var(--text-muted)]">
+                Searchable Natal Aspect:
+              </div>
+              <div className="grid grid-cols-2 gap-1">
+                <select
+                  value={filters.aspectBodyA ?? "any"}
+                  onChange={(e) =>
+                    set("aspectBodyA", e.target.value as FilterState["aspectBodyA"])
                   }
-                  className={`px-2 py-0.5 rounded text-[11px] border cursor-pointer ${
-                    active
-                      ? "badge-nodal font-semibold"
-                      : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)]"
-                  }`}
+                  className="px-1.5 py-1 border border-[var(--border-hairline)] rounded bg-[var(--bg-canvas)] text-xs"
                 >
-                  {lp}
-                </button>
-              );
-            })}
+                  <option value="any">Any Planet</option>
+                  {ALL_PLANETS.map((p) => (
+                    <option key={p} value={p}>
+                      {p}
+                    </option>
+                  ))}
+                  {includeAsteroids &&
+                    ASTEROID_IDS.map((a) => (
+                      <option key={a} value={a}>
+                        {a}
+                      </option>
+                    ))}
+                </select>
+                <select
+                  value={filters.aspectBodyB ?? "any"}
+                  onChange={(e) =>
+                    set("aspectBodyB", e.target.value as FilterState["aspectBodyB"])
+                  }
+                  className="px-1.5 py-1 border border-[var(--border-hairline)] rounded bg-[var(--bg-canvas)] text-xs"
+                >
+                  <option value="any">Any Target</option>
+                  {ALL_PLANETS.map((p) => (
+                    <option key={p} value={p}>
+                      {p}
+                    </option>
+                  ))}
+                  <option value="ASC">ASC (timed)</option>
+                  <option value="MC">MC (timed)</option>
+                  {includeAsteroids &&
+                    ASTEROID_IDS.map((a) => (
+                      <option key={a} value={a}>
+                        {a}
+                      </option>
+                    ))}
+                </select>
+              </div>
+              <select
+                value={filters.aspectKind ?? "off"}
+                onChange={(e) =>
+                  set("aspectKind", e.target.value as FilterState["aspectKind"])
+                }
+                className="w-full px-2 py-1 border border-[var(--border-hairline)] rounded bg-[var(--bg-canvas)] text-xs"
+              >
+                <option value="off">— Aspect Filter Off —</option>
+                <option value="any-major">Any Major Aspect (0/60/90/120/180°)</option>
+                <option value="conjunction">☌ Conjunction (0°)</option>
+                <option value="sextile">⚹ Sextile (60°)</option>
+                <option value="square">□ Square (90°)</option>
+                <option value="trine">△ Trine (120°)</option>
+                <option value="opposition">☍ Opposition (180°)</option>
+                <option value="parallel">∥ Parallel (Same Declination)</option>
+                <option value="contraparallel">∦ Contraparallel (Opp. Declination)</option>
+                <option value="any-declination">∥ / ∦ Any Declination Aspect</option>
+              </select>
+
+              {filters.aspectKind && filters.aspectKind !== "off" && (
+                <div className="flex items-center gap-1 text-[11px]">
+                  <span className="text-[var(--text-muted)] mr-1">Orb:</span>
+                  {isDeclinationAspect
+                    ? [0.5, 1.0, 1.5].map((orb) => (
+                        <button
+                          key={orb}
+                          onClick={() => set("declinationOrb", orb)}
+                          className={`px-2 py-0.5 rounded border cursor-pointer tabular-nums ${
+                            (filters.declinationOrb ?? 1.0) === orb
+                              ? "badge-nodal font-semibold"
+                              : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)]"
+                          }`}
+                        >
+                          ±{orb}°
+                        </button>
+                      ))
+                    : [2, 5, 8].map((orb) => (
+                        <button
+                          key={orb}
+                          onClick={() => set("aspectOrb", orb)}
+                          className={`px-2 py-0.5 rounded border cursor-pointer tabular-nums ${
+                            (filters.aspectOrb ?? 5) === orb
+                              ? "badge-nodal font-semibold"
+                              : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)]"
+                          }`}
+                        >
+                          ±{orb}°
+                        </button>
+                      ))}
+                </div>
+              )}
+            </div>
+
+            <div className="pt-2 border-t border-[var(--border-hairline)]/60 space-y-1.5">
+              <div
+                className="text-[11px] text-[var(--text-muted)]"
+                title="Purely Ptolemaic aspects (0°, 60°, 90°, 120°, 180°) across Sun–Pluto"
+              >
+                Unaspected Planet (Ptolemaic):
+              </div>
+              <select
+                value={filters.unaspectedPlanet ?? "off"}
+                onChange={(e) =>
+                  set(
+                    "unaspectedPlanet",
+                    e.target.value as FilterState["unaspectedPlanet"]
+                  )
+                }
+                className="w-full px-2 py-1 border border-[var(--border-hairline)] rounded bg-[var(--bg-canvas)] text-xs"
+              >
+                <option value="off">— Off —</option>
+                <option value="any">Any Unaspected Planet</option>
+                {ALL_PLANETS.map((p) => (
+                  <option key={p} value={p}>
+                    Unaspected {p}
+                  </option>
+                ))}
+              </select>
+              {filters.unaspectedPlanet && filters.unaspectedPlanet !== "off" && (
+                <div className="flex items-center gap-1 text-[11px]">
+                  <span className="text-[var(--text-muted)] mr-1">Orb:</span>
+                  {[5, 7, 8].map((orb) => (
+                    <button
+                      key={orb}
+                      onClick={() => set("unaspectedOrb", orb)}
+                      className={`px-2 py-0.5 rounded border cursor-pointer tabular-nums ${
+                        (filters.unaspectedOrb ?? 7) === orb
+                          ? "badge-nodal font-semibold"
+                          : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)]"
+                      }`}
+                    >
+                      ±{orb}°
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </FilterSection>
 
-        {/* Aspect Patterns (Sun–Pluto planets only) */}
+        {/* 10. Aspect Patterns (Sun–Pluto planets only) */}
         <FilterSection
           title="Aspect Patterns"
           defaultOpen={false}
@@ -751,7 +866,78 @@ export function FilterSidebar({
           </div>
         </FilterSection>
 
-        {/* Structural Signatures */}
+        {/* 11. Essential Dignities & Mutual Receptions */}
+        <FilterSection
+          title="Essential Dignities"
+          defaultOpen={false}
+          hasActive={
+            (filters.dignityFilter && filters.dignityFilter !== "off") ||
+            filters.hasMutualReception
+          }
+        >
+          <div className="space-y-2 text-xs">
+            <div className="flex flex-wrap gap-1">
+              {(
+                [
+                  ["off", "Any"],
+                  ["domicile", "Domicile"],
+                  ["exaltation", "Exaltation"],
+                  ["detriment", "Detriment"],
+                  ["fall", "Fall"],
+                ] as ["off" | EssentialDignity, string][]
+              ).map(([val, label]) => (
+                <button
+                  key={val}
+                  onClick={() => set("dignityFilter", val)}
+                  className={`px-2 py-0.5 rounded border cursor-pointer ${
+                    (filters.dignityFilter ?? "off") === val
+                      ? val === "off"
+                        ? "bg-[var(--bg-subtle)] border-[var(--border-strong)] text-[var(--text-primary)] font-medium"
+                        : "badge-nodal font-semibold"
+                      : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)]"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {filters.dignityFilter && filters.dignityFilter !== "off" && (
+              <select
+                value={filters.dignityPlanet ?? "any"}
+                onChange={(e) =>
+                  set(
+                    "dignityPlanet",
+                    e.target.value as "any" | TraditionalPlanetId
+                  )
+                }
+                className="w-full px-2 py-1 border border-[var(--border-hairline)] rounded bg-[var(--bg-canvas)] text-xs"
+              >
+                <option value="any">Any Traditional Planet (Sun–Saturn)</option>
+                {TRADITIONAL_PLANETS.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <label
+              className="flex items-center gap-2 text-[var(--text-secondary)] cursor-pointer pt-0.5"
+              title="Two traditional planets occupying each other's sign of Domicile or Exaltation"
+            >
+              <input
+                type="checkbox"
+                checked={filters.hasMutualReception}
+                onChange={(e) => set("hasMutualReception", e.target.checked)}
+                className="rounded accent-[#3d4a63] dark:accent-[#8ea2c4]"
+              />
+              Mutual Reception (Dom / Exalt)
+            </label>
+          </div>
+        </FilterSection>
+
+        {/* 12. Structural Signatures */}
         <FilterSection
           title="Structural Signatures"
           defaultOpen={false}
@@ -836,6 +1022,141 @@ export function FilterSidebar({
             </label>
           </div>
         </FilterSection>
+
+        {/* 13. Out-of-Bounds */}
+        <FilterSection
+          title="Out-of-Bounds (OOB)"
+          defaultOpen={false}
+          hasActive={filters.oobPlanets.length > 0}
+        >
+          <div className="flex flex-wrap gap-1">
+            {(["Moon", "Mercury", "Venus", "Mars", "Uranus", "Pluto"] as PlanetId[]).map(
+              (p) => {
+                const active = filters.oobPlanets.includes(p);
+                return (
+                  <button
+                    key={p}
+                    onClick={() => set("oobPlanets", toggleItem(filters.oobPlanets, p))}
+                    className={`px-2 py-1 rounded text-xs font-medium border cursor-pointer inline-flex items-center gap-1 ${
+                      active
+                        ? "badge-oob font-semibold"
+                        : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+                    }`}
+                  >
+                    <PlanetGlyph planet={p} className="w-3.5 h-3.5" />
+                    <span>{p.slice(0, 3)}</span>
+                  </button>
+                );
+              }
+            )}
+          </div>
+        </FilterSection>
+
+        {/* 14. Lunar Phase */}
+        <FilterSection
+          title="Lunar Phase"
+          defaultOpen={false}
+          hasActive={filters.lunarPhases.length > 0}
+        >
+          <div className="flex flex-wrap gap-1">
+            {LUNAR_PHASES.map((lp) => {
+              const active = filters.lunarPhases.includes(lp);
+              return (
+                <button
+                  key={lp}
+                  onClick={() =>
+                    set("lunarPhases", toggleItem(filters.lunarPhases, lp))
+                  }
+                  className={`px-2 py-0.5 rounded text-[11px] border cursor-pointer ${
+                    active
+                      ? "badge-nodal font-semibold"
+                      : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)]"
+                  }`}
+                >
+                  {lp}
+                </button>
+              );
+            })}
+          </div>
+        </FilterSection>
+
+        {/* 15. Optional Chiron & Big-4 Asteroids */}
+        <div className="border-t border-[var(--border-hairline)]/60 pt-3 space-y-2">
+          <label
+            className="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)] cursor-pointer"
+            title="Optional: compute Chiron, Ceres, Pallas, Juno, and Vesta without altering standard planetary Rx counts or Subset Statistics baselines"
+          >
+            <span className="font-semibold text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+              Chiron &amp; Major Asteroids
+            </span>
+            <input
+              type="checkbox"
+              checked={includeAsteroids}
+              onChange={(e) => onChangeIncludeAsteroids(e.target.checked)}
+              className="rounded accent-[#574573] dark:accent-[#a68fcc]"
+            />
+          </label>
+
+          {includeAsteroids && (
+            <div className="space-y-2 text-xs">
+              <div>
+                <div className="text-[11px] text-[var(--text-muted)] mb-1">
+                  Retrograde (℞):
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {ASTEROID_IDS.map((a: AsteroidId) => {
+                    const active = (filters.asteroidRx ?? []).includes(a);
+                    return (
+                      <button
+                        key={`arx-${a}`}
+                        onClick={() =>
+                          set("asteroidRx", toggleItem(filters.asteroidRx ?? [], a))
+                        }
+                        className={`px-2 py-0.5 rounded border cursor-pointer inline-flex items-center gap-1 ${
+                          active
+                            ? "badge-rx font-semibold"
+                            : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)]"
+                        }`}
+                      >
+                        <PlanetGlyph planet={a} className="w-3 h-3" />
+                        <span>{a}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] text-[var(--text-muted)] mb-1">
+                  Out-of-Bounds (OOB):
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {ASTEROID_IDS.map((a: AsteroidId) => {
+                    const active = (filters.asteroidOob ?? []).includes(a);
+                    return (
+                      <button
+                        key={`aoob-${a}`}
+                        onClick={() =>
+                          set("asteroidOob", toggleItem(filters.asteroidOob ?? [], a))
+                        }
+                        className={`px-2 py-0.5 rounded border cursor-pointer inline-flex items-center gap-1 ${
+                          active
+                            ? "badge-oob font-semibold"
+                            : "bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--text-secondary)]"
+                        }`}
+                      >
+                        <PlanetGlyph planet={a} className="w-3 h-3" />
+                        <span>{a}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div className="text-[10px] text-[var(--text-muted)]">
+                Standard Sun–Pluto Rx counts &amp; stats remain unaffected.
+              </div>
+            </div>
+          )}
+        </div>
 
         {/* Save Current View */}
         {activeFilterCount > 0 && (

@@ -341,4 +341,50 @@ export function getEffectiveEclipseContacts(
     });
 }
 
+/**
+ * Canonical chart identity key for deduplicating doubled/tripled entries
+ * (normalized name + birthDate + birthTime/untimed).
+ */
+export function chartIdentityKey(
+  chart: Pick<ChartRecord, "name" | "birthDate" | "birthTime" | "untimed">
+): string {
+  const normName = chart.name.trim().replace(/\s+/g, " ").toLowerCase();
+  const timePart = chart.untimed || !chart.birthTime ? "untimed" : chart.birthTime.trim();
+  return `${normName}|${chart.birthDate}|${timePart}`;
+}
+
+/**
+ * Deduplicate an array of charts by canonical identity, preferring the copy with
+ * the richest metadata (verified time, more tags, longer notes) when duplicates exist.
+ */
+export function deduplicateCharts(charts: ChartRecord[]): {
+  unique: ChartRecord[];
+  duplicateCount: number;
+} {
+  const byKey = new Map<string, ChartRecord>();
+
+  const richnessScore = (c: ChartRecord) =>
+    (c.timeVerified ? 10 : 0) +
+    (c.roddenRating !== "Unrated" ? 5 : 0) +
+    c.tags.length * 2 +
+    (c.notes?.trim().length ? 3 : 0);
+
+  for (const c of charts) {
+    const key = chartIdentityKey(c);
+    const existing = byKey.get(key);
+    if (!existing) {
+      byKey.set(key, c);
+    } else if (richnessScore(c) > richnessScore(existing)) {
+      byKey.set(key, c);
+    }
+  }
+
+  const unique = Array.from(byKey.values());
+  return {
+    unique,
+    duplicateCount: charts.length - unique.length,
+  };
+}
+
+
 

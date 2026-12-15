@@ -48,6 +48,7 @@ import {
   formatDegree,
 } from "@/lib/astro/constants";
 import {
+  chartIdentityKey,
   formatDisplayName,
   getActiveNorthNodeLon,
   getLastNameSortKey,
@@ -70,14 +71,20 @@ export function FieldworkApp() {
   const [mode, setMode] = React.useState<"workbench" | "skyfinder">("workbench");
   const [zodiacMode, setZodiacMode] = React.useState<ZodiacMode>("tropical");
   const [nodeMode, setNodeMode] = React.useState<NodeMode>("true");
+  const [includeAsteroids, setIncludeAsteroids] = React.useState(false);
   const [isDark, setIsDark] = React.useState(false);
 
   React.useEffect(() => {
     setIsDark(document.documentElement.classList.contains("dark"));
     try {
-      const savedNode = localStorage.getItem("fieldwork-node-mode");
+      const savedNode =
+        localStorage.getItem("sifter-node-mode") ||
+        localStorage.getItem("fieldwork-node-mode");
       if (savedNode === "mean" || savedNode === "true") {
         setNodeMode(savedNode);
+      }
+      if (localStorage.getItem("sifter-include-asteroids") === "true") {
+        setIncludeAsteroids(true);
       }
     } catch {}
   }, []);
@@ -85,8 +92,25 @@ export function FieldworkApp() {
   const handleChangeNodeMode = (next: NodeMode) => {
     setNodeMode(next);
     try {
-      localStorage.setItem("fieldwork-node-mode", next);
+      localStorage.setItem("sifter-node-mode", next);
     } catch {}
+  };
+
+  const handleChangeIncludeAsteroids = (next: boolean) => {
+    setIncludeAsteroids(next);
+    try {
+      localStorage.setItem("sifter-include-asteroids", next ? "true" : "false");
+    } catch {}
+    if (!next) {
+      const astSet = new Set(["Chiron", "Ceres", "Pallas", "Juno", "Vesta"]);
+      setFilters((prev) => ({
+        ...prev,
+        asteroidRx: [],
+        asteroidOob: [],
+        aspectBodyA: astSet.has(prev.aspectBodyA) ? "any" : prev.aspectBodyA,
+        aspectBodyB: astSet.has(prev.aspectBodyB) ? "any" : prev.aspectBodyB,
+      }));
+    }
   };
 
   const toggleTheme = () => {
@@ -94,7 +118,7 @@ export function FieldworkApp() {
     setIsDark(next);
     document.documentElement.classList.toggle("dark", next);
     try {
-      localStorage.setItem("fieldwork-theme", next ? "dark" : "light");
+      localStorage.setItem("sifter-theme", next ? "dark" : "light");
     } catch {}
   };
   const [collections, setCollections] = React.useState<CollectionRecord[]>([]);
@@ -150,7 +174,13 @@ export function FieldworkApp() {
   );
 
   const filteredCharts = React.useMemo(() => {
-    const matched = filterCharts(charts, filters, zodiacMode, nodeMode);
+    const matched = filterCharts(
+      charts,
+      filters,
+      zodiacMode,
+      nodeMode,
+      includeAsteroids
+    );
     const sorted = [...matched];
     const dir = sortDir === "asc" ? 1 : -1;
     if (sortMode === "lastName") {
@@ -176,11 +206,11 @@ export function FieldworkApp() {
       );
     }
     return sorted;
-  }, [charts, filters, zodiacMode, nodeMode, sortMode, sortDir]);
+  }, [charts, filters, zodiacMode, nodeMode, includeAsteroids, sortMode, sortDir]);
 
   const activeFilterCount = React.useMemo(
-    () => countActiveFilters(filters),
-    [filters]
+    () => countActiveFilters(filters, includeAsteroids),
+    [filters, includeAsteroids]
   );
 
   const availableTags = React.useMemo(() => {
@@ -207,16 +237,20 @@ export function FieldworkApp() {
     overscan: 12,
   });
 
-  // Batch enrich & import using Web Worker (falls back to sync for tiny batches)
+  // Batch enrich & import using Web Worker (deduplicates both against DB and within the same file!)
   const handleImportDrafts = async (drafts: ParsedChartDraft[]) => {
     if (!activeCollectionId || drafts.length === 0) return;
 
     const existingKeys = new Set(
       charts.map((c) => chartDedupKey(c.name, c.birthDate, c.birthTime))
     );
-    const uniqueDrafts = drafts.filter(
-      (d) => !existingKeys.has(chartDedupKey(d.name, d.birthDate, d.birthTime))
-    );
+    const uniqueDrafts: ParsedChartDraft[] = [];
+    for (const d of drafts) {
+      const key = chartDedupKey(d.name, d.birthDate, d.birthTime);
+      if (existingKeys.has(key)) continue;
+      existingKeys.add(key);
+      uniqueDrafts.push(d);
+    }
     if (uniqueDrafts.length === 0) return;
 
     setImportingProgress({ done: 0, total: uniqueDrafts.length });
@@ -457,9 +491,73 @@ export function FieldworkApp() {
     const json = await exportFullBackupJson();
     downloadTextFile(
       json,
-      `fieldwork-backup-${new Date().toISOString().slice(0, 10)}.json`,
+      `sifter-backup-${new Date().toISOString().slice(0, 10)}.json`,
       "application/json"
     );
+  };
+
+  const handleRemoveDuplicates = async () => {
+    const groups = new Map<string, ChartRecord[]>();
+    for (const c of charts) {
+      const key = chartIdentityKey(c);
+      const list = groups.get(key) ?? [];
+      list.push(c);
+      groups.set(key, list);
+    }
+
+    const toDelete: string[] = [];
+    const updates: { id: string; tags: string[]; notes: string }[] = [];
+
+    for (const list of groups.values()) {
+      if (list.length <= 1) continue;
+      // Keep the richest record and merge any extra tags/notes from duplicates
+      list.sort(
+        (a, b) =>
+          (b.timeVerified ? 10 : 0) +
+          b.tags.length * 2 +
+          (b.notes?.length ? 3 : 0) -
+          ((a.timeVerified ? 10 : 0) +
+            a.tags.length * 2 +
+            (a.notes?.length ? 3 : 0))
+      );
+      const keep = list[0];
+      const mergedTags = new Set<string>(keep.tags);
+      let mergedNotes = keep.notes || "";
+      for (const dup of list.slice(1)) {
+        for (const t of dup.tags) mergedTags.add(t);
+        if (dup.notes && dup.notes.trim() && !mergedNotes.includes(dup.notes.trim())) {
+          mergedNotes = mergedNotes ? `${mergedNotes}\n${dup.notes.trim()}` : dup.notes.trim();
+        }
+        toDelete.push(dup.id);
+      }
+      if (mergedTags.size !== keep.tags.length || mergedNotes !== keep.notes) {
+        updates.push({ id: keep.id, tags: Array.from(mergedTags), notes: mergedNotes });
+      }
+    }
+
+    if (toDelete.length === 0) return;
+    if (
+      !confirm(
+        `Remove ${toDelete.length} duplicate chart${
+          toDelete.length === 1 ? "" : "s"
+        } from this database? Any unique tags or notes will be merged into the kept record.`
+      )
+    ) {
+      return;
+    }
+
+    const now = Date.now();
+    await db.transaction("rw", db.charts, async () => {
+      for (const u of updates) {
+        await db.charts.update(u.id, { tags: u.tags, notes: u.notes, updatedAt: now });
+      }
+      await db.charts.bulkDelete(toDelete);
+    });
+    if (selectedChartId && toDelete.includes(selectedChartId)) {
+      setSelectedChartId(null);
+    }
+    setSelectedRowIds(new Set());
+    await refreshData(activeCollectionId);
   };
 
   const handleBackupRestore = async (file: File) => {
@@ -483,7 +581,7 @@ export function FieldworkApp() {
             </div>
             <div>
               <div className="font-bold text-sm leading-tight tracking-tight">
-                Fieldwork
+                The Sifter
               </div>
               <div className="text-[10px] text-[#2f6357] dark:text-[#95cfc0] font-medium flex items-center gap-0.5">
                 <ShieldCheck className="w-2.5 h-2.5" /> 100% Local · 0 bytes sent
@@ -603,7 +701,7 @@ export function FieldworkApp() {
                   );
                   downloadTextFile(
                     csv,
-                    `fieldwork-enriched-${new Date().toISOString().slice(0, 10)}.csv`
+                    `sifter-enriched-${new Date().toISOString().slice(0, 10)}.csv`
                   );
                 }}
                 className="px-2.5 py-1.5 border border-[var(--border-hairline)] hover:bg-[var(--bg-canvas)] rounded-md font-medium text-[var(--text-secondary)] flex items-center gap-1 cursor-pointer"
@@ -621,7 +719,7 @@ export function FieldworkApp() {
                   );
                   downloadTextFile(
                     csv,
-                    `fieldwork-anonymized-${new Date().toISOString().slice(0, 10)}.csv`
+                    `sifter-anonymized-${new Date().toISOString().slice(0, 10)}.csv`
                   );
                 }}
                 className="hidden lg:flex px-2.5 py-1.5 border border-[var(--border-hairline)] hover:bg-[var(--bg-canvas)] rounded-md font-medium text-[var(--text-secondary)] items-center gap-1 cursor-pointer"
@@ -673,7 +771,10 @@ export function FieldworkApp() {
       {mode === "skyfinder" ? (
         <SkyFinder
           charts={charts}
+          filteredCharts={filteredCharts}
           zodiacMode={zodiacMode}
+          nodeMode={nodeMode}
+          onSelectChart={(id) => setSelectedChartId(id)}
           onSaveSingleChart={async (draft) => {
             await handleImportDrafts([draft]);
           }}
@@ -685,6 +786,8 @@ export function FieldworkApp() {
             onChange={setFilters}
             nodeMode={nodeMode}
             onChangeNodeMode={handleChangeNodeMode}
+            includeAsteroids={includeAsteroids}
+            onChangeIncludeAsteroids={handleChangeIncludeAsteroids}
             availableTags={availableTags}
             savedViews={savedViews}
             onSaveView={handleSaveView}
@@ -694,7 +797,11 @@ export function FieldworkApp() {
           />
 
           <main className="flex-1 flex flex-col overflow-hidden">
-            <CohortStatsPanel filtered={filteredCharts} allCharts={charts} />
+            <CohortStatsPanel
+              filtered={filteredCharts}
+              allCharts={charts}
+              onRemoveDuplicates={handleRemoveDuplicates}
+            />
 
             {/* Bulk Tag Bar */}
             {selectedRowIds.size > 0 && (
@@ -741,13 +848,13 @@ export function FieldworkApp() {
                     ℞
                   </div>
                   <h1 className="text-xl font-bold text-[var(--text-primary)]">
-                    Welcome to Fieldwork
+                    Welcome to The Sifter
                   </h1>
                   <p className="text-sm text-[var(--text-secondary)]">
-                    Drop native <code>.SFcht</code> (Astro Gold / Solar Fire), <code>.qck</code>,{" "}
-                    <code>.csv</code>, <code>.xlsx</code>, or <code>.aaf</code> files to
-                    auto-enrich every chart with retrogrades, stations, eclipses, prenatal
-                    lunations, and OOB planets—100% in your browser.
+                    Drop native <code>.SFcht</code> (Astro Gold / Solar Fire), <code>.xml</code>{" "}
+                    (AstroDatabank), <code>.qck</code>, <code>.csv</code>, <code>.xlsx</code>, or{" "}
+                    <code>.aaf</code> files to auto-enrich and sift every chart across retrogrades,
+                    stations, eclipses, aspects, dignities, and prenatal lunations—100% in your browser.
                   </p>
                   <div className="flex items-center justify-center gap-2.5 pt-2">
                     <button
@@ -1094,6 +1201,8 @@ export function FieldworkApp() {
         nodalOrb={filters.nodalOrb}
         stationWindowDays={filters.stationWindowDays}
         patternOrbPreset={filters.patternOrbPreset}
+        unaspectedOrb={filters.unaspectedOrb}
+        includeAsteroids={includeAsteroids}
         onClose={() => setSelectedChartId(null)}
         onUpdateChart={handleUpdateChart}
         onSetTimeStatus={handleSetTimeStatus}

@@ -5,6 +5,7 @@ import { X, Upload, FileSpreadsheet, ClipboardPaste, PlusCircle, Info } from "lu
 import { parseQck } from "@/lib/importers/qck";
 import { parseAaf } from "@/lib/importers/aaf";
 import { parseSfcht } from "@/lib/importers/sfcht";
+import { parseAdbXml } from "@/lib/importers/adbXml";
 import {
   mapTabularRowsToDrafts,
   parseCsvText,
@@ -91,7 +92,7 @@ export function ImportModal({
         }
       }
 
-      // Direct-parse one or more .SFcht, .qck, .aaf files in a single batch
+      // Direct-parse one or more .SFcht, .xml (ADB), .qck, .aaf files in a single batch
       const allDrafts: ParsedChartDraft[] = [];
       for (const file of files) {
         const ext = file.name.split(".").pop()?.toLowerCase() || "";
@@ -99,6 +100,9 @@ export function ImportModal({
           const buf = await file.arrayBuffer();
           const parsed = parseSfcht(buf, file.name);
           allDrafts.push(...parsed.drafts);
+        } else if (ext === "xml") {
+          const text = await file.text();
+          allDrafts.push(...parseAdbXml(text));
         } else if (ext === "qck") {
           const text = await file.text();
           allDrafts.push(...parseQck(text));
@@ -142,6 +146,17 @@ export function ImportModal({
     if (!trimmed) return;
     if (trimmed.startsWith("#A93:")) {
       const drafts = parseAaf(trimmed);
+      await onImportDrafts(drafts);
+      setPasteText("");
+      onClose();
+      return;
+    }
+    if (trimmed.startsWith("<?xml") || trimmed.includes("<adb_entry")) {
+      const drafts = parseAdbXml(trimmed);
+      if (drafts.length === 0) {
+        setError("No valid <adb_entry> records found in the pasted XML.");
+        return;
+      }
       await onImportDrafts(drafts);
       setPasteText("");
       onClose();
@@ -214,7 +229,7 @@ export function ImportModal({
                 : "border-transparent text-[var(--text-secondary)]"
             }`}
           >
-            <FileSpreadsheet className="w-3.5 h-3.5" /> File Upload (.SFcht, .qck, .csv, .xlsx, .aaf)
+            <FileSpreadsheet className="w-3.5 h-3.5" /> File Upload (.SFcht, .xml, .qck, .csv, .xlsx, .aaf)
           </button>
           <button
             onClick={() => setTab("paste")}
@@ -224,7 +239,7 @@ export function ImportModal({
                 : "border-transparent text-[var(--text-secondary)]"
             }`}
           >
-            <ClipboardPaste className="w-3.5 h-3.5" /> Paste Table / AAF
+            <ClipboardPaste className="w-3.5 h-3.5" /> Paste Table / AAF / XML
           </button>
           <button
             onClick={() => setTab("single")}
@@ -289,7 +304,7 @@ export function ImportModal({
               >
                 <Upload className="w-8 h-8 text-[#5b6478] dark:text-[#8ea2c4] mx-auto mb-2" />
                 <div className="text-sm font-semibold text-[var(--text-primary)]">
-                  Drop one or more .SFcht, .qck, .csv, .xlsx, or .aaf files here
+                  Drop one or more .SFcht, .xml (AstroDatabank), .qck, .csv, .xlsx, or .aaf files here
                 </div>
                 <div className="text-xs text-[var(--text-muted)] mt-1">
                   Processed entirely in your browser — nothing is ever uploaded
@@ -297,7 +312,7 @@ export function ImportModal({
                 <input
                   type="file"
                   multiple
-                  accept=".SFcht,.sfcht,.qck,.csv,.tsv,.xlsx,.xls,.aaf,.txt"
+                  accept=".SFcht,.sfcht,.xml,.qck,.csv,.tsv,.xlsx,.xls,.aaf,.txt"
                   className="hidden"
                   onChange={(e) => {
                     if (e.target.files?.length) {
@@ -311,13 +326,16 @@ export function ImportModal({
               <div className="p-3 rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-xs text-[var(--text-secondary)] space-y-1.5">
                 <div className="font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
                   <Info className="w-3.5 h-3.5 text-[#3d4a63] dark:text-[#8ea2c4]" />
-                  Where to find your native .SFcht chart files (no export needed!)
+                  Supported Native Astrological Formats
                 </div>
                 <p>
                   <strong>Astro Gold (macOS):</strong> Open Finder → <strong>iCloud Drive → Astro Gold</strong> (or <strong>Documents → Astro Gold</strong>) and drop one or more <code>.SFcht</code> files directly here.
                 </p>
                 <p>
-                  <strong>Solar Fire (Windows):</strong> Open <code>Documents\Solar Fire User Files\Charts\</code> and drop any <code>.SFcht</code> file directly here (or use <code>.qck</code> / CSV).
+                  <strong>Solar Fire (Windows):</strong> Drop <code>.SFcht</code> files from <code>Documents\Solar Fire User Files\Charts\</code> (or use <code>.qck</code> / CSV).
+                </p>
+                <p>
+                  <strong>AstroDatabank XML:</strong> Drop any AstroDatabank research <code>.xml</code> export — Rodden ratings, coordinates, exact Julian Day offsets, and category tags are extracted automatically.
                 </p>
               </div>
             </>

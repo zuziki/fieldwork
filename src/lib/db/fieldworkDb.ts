@@ -37,7 +37,8 @@ export function chartDedupKey(
   birthDate: string,
   birthTime: string | null
 ): string {
-  return `${name.trim().toLowerCase()}|${birthDate}|${birthTime || "untimed"}`;
+  const normName = name.trim().replace(/\s+/g, " ").toLowerCase();
+  return `${normName}|${birthDate}|${birthTime || "untimed"}`;
 }
 
 export async function ensureDefaultCollection(): Promise<CollectionRecord> {
@@ -63,7 +64,7 @@ export async function exportFullBackupJson(): Promise<string> {
   ]);
   return JSON.stringify(
     {
-      schema: "fieldwork-backup-v1",
+      schema: "sifter-backup-v1",
       exportedAt: new Date().toISOString(),
       collections,
       charts,
@@ -79,8 +80,11 @@ export async function importFullBackupJson(jsonText: string): Promise<{
   charts: number;
 }> {
   const parsed = JSON.parse(jsonText);
-  if (parsed?.schema !== "fieldwork-backup-v1") {
-    throw new Error("Unrecognized Fieldwork backup file.");
+  if (
+    parsed?.schema !== "sifter-backup-v1" &&
+    parsed?.schema !== "fieldwork-backup-v1"
+  ) {
+    throw new Error("Unrecognized backup file for The Sifter.");
   }
   const collections: CollectionRecord[] = parsed.collections || [];
   const charts: ChartRecord[] = parsed.charts || [];

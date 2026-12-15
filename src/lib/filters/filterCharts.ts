@@ -23,12 +23,20 @@ import {
   detectChartPatterns,
   getElementModalityProfile,
 } from "@/lib/astro/aspectPatterns";
+import {
+  TRADITIONAL_PLANETS,
+  chartMatchesAspectQuery,
+  getChartDignities,
+  getUnaspectedPlanets,
+} from "@/lib/astro/aspectsAndDignities";
+import { getChartAsteroids } from "@/lib/astro/asteroids";
 
 export function filterCharts(
   charts: ChartRecord[],
   f: FilterState,
   zodiacMode: ZodiacMode = "tropical",
-  nodeMode: NodeMode = "true"
+  nodeMode: NodeMode = "true",
+  includeAsteroids = false
 ): ChartRecord[] {
   const q = f.search.trim().toLowerCase();
   const eclipseContactMode =
@@ -254,11 +262,81 @@ export function filterCharts(
       }
     }
 
+    // 13. Searchable Major Aspects & Declination Parallels / Contraparallels
+    if (f.aspectKind && f.aspectKind !== "off") {
+      if (
+        !chartMatchesAspectQuery(
+          c,
+          f.aspectBodyA ?? "any",
+          f.aspectBodyB ?? "any",
+          f.aspectKind,
+          f.aspectOrb ?? 5,
+          f.declinationOrb ?? 1.0,
+          includeAsteroids
+        )
+      ) {
+        return false;
+      }
+    }
+
+    // 14. Unaspected Planets (purely Ptolemaic across Sun–Pluto)
+    if (f.unaspectedPlanet && f.unaspectedPlanet !== "off") {
+      const unasp = getUnaspectedPlanets(c, f.unaspectedOrb ?? 7);
+      if (f.unaspectedPlanet === "any") {
+        if (unasp.length === 0) return false;
+      } else if (!unasp.includes(f.unaspectedPlanet)) {
+        return false;
+      }
+    }
+
+    // 15. Essential Dignities & Mutual Receptions (Sun–Saturn)
+    if ((f.dignityFilter && f.dignityFilter !== "off") || f.hasMutualReception) {
+      const dig = getChartDignities(c, zodiacMode);
+      if (f.dignityFilter && f.dignityFilter !== "off") {
+        const target = f.dignityPlanet ?? "any";
+        if (target === "any") {
+          const hasAny = TRADITIONAL_PLANETS.some((p) =>
+            dig.byPlanet[p].includes(f.dignityFilter as Exclude<FilterState["dignityFilter"], "off">)
+          );
+          if (!hasAny) return false;
+        } else {
+          if (
+            !dig.byPlanet[target].includes(
+              f.dignityFilter as Exclude<FilterState["dignityFilter"], "off">
+            )
+          ) {
+            return false;
+          }
+        }
+      }
+      if (f.hasMutualReception && dig.mutualReceptions.length === 0) {
+        return false;
+      }
+    }
+
+    // 16. Optional Chiron & Big-4 Asteroids filters (only evaluated when toggle is ON)
+    if (
+      includeAsteroids &&
+      ((f.asteroidRx && f.asteroidRx.length > 0) ||
+        (f.asteroidOob && f.asteroidOob.length > 0))
+    ) {
+      const ast = getChartAsteroids(e);
+      if (f.asteroidRx && f.asteroidRx.length > 0) {
+        if (!f.asteroidRx.some((id) => ast[id].rx)) return false;
+      }
+      if (f.asteroidOob && f.asteroidOob.length > 0) {
+        if (!f.asteroidOob.some((id) => ast[id].oob)) return false;
+      }
+    }
+
     return true;
   });
 }
 
-export function countActiveFilters(f: FilterState): number {
+export function countActiveFilters(
+  f: FilterState,
+  includeAsteroids = false
+): number {
   let n = 0;
   if (f.search.trim()) n++;
   if (f.rxPlanets.length > 0) n++;
@@ -294,5 +372,11 @@ export function countActiveFilters(f: FilterState): number {
   if (f.hasBending) n++;
   if (f.hasConjunctNorthNode) n++;
   if (f.hasConjunctSouthNode) n++;
+  if (f.aspectKind && f.aspectKind !== "off") n++;
+  if (f.unaspectedPlanet && f.unaspectedPlanet !== "off") n++;
+  if (f.dignityFilter && f.dignityFilter !== "off") n++;
+  if (f.hasMutualReception) n++;
+  if (includeAsteroids && f.asteroidRx && f.asteroidRx.length > 0) n++;
+  if (includeAsteroids && f.asteroidOob && f.asteroidOob.length > 0) n++;
   return n;
 }

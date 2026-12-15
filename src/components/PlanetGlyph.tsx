@@ -1,30 +1,16 @@
 "use client";
 
 import React from "react";
-import type { PlanetId } from "@/types/fieldwork";
+import type { AsteroidId, PlanetId } from "@/types/fieldwork";
 
 interface PlanetGlyphProps {
-  planet: PlanetId;
+  planet: PlanetId | AsteroidId;
   className?: string;
 }
 
-/**
- * Crisp, font-independent vector astrological glyphs (16x16 viewBox, currentColor stroke).
- * Ensures 100% visual consistency across macOS/Windows/iOS (no Apple emoji substitution,
- * no font mismatch between sans-serif and monospace, and always uses the P-monogram Pluto).
- */
-export function PlanetGlyph({ planet, className = "w-3.5 h-3.5" }: PlanetGlyphProps) {
+export function PlanetGlyphPaths({ planet }: { planet: PlanetId | AsteroidId | "NN" }) {
   return (
-    <svg
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.55"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className={`inline-block shrink-0 align-[-0.18em] ${className}`}
-    >
+    <>
       {planet === "Sun" && (
         <>
           <circle cx="8" cy="8" r="5.2" />
@@ -93,6 +79,76 @@ export function PlanetGlyph({ planet, className = "w-3.5 h-3.5" }: PlanetGlyphPr
           <path d="M4.6 2.5h3.5a2.6 2.6 0 0 1 0 5.2H4.6" />
         </>
       )}
+
+      {planet === "Chiron" && (
+        /* Key-shaped Chiron glyph */
+        <>
+          <circle cx="7.4" cy="11.2" r="2.6" />
+          <path d="M7.4 8.6V2.6M7.4 5.8l3.5-2.8M7.4 5.8l3.5 2.5" />
+        </>
+      )}
+
+      {planet === "Ceres" && (
+        /* Sickle over cross */
+        <>
+          <path d="M5.2 4.3a3.2 3.2 0 1 1 2.8 4.7" />
+          <path d="M8 9v5M5.6 11.8h4.8" />
+        </>
+      )}
+
+      {planet === "Pallas" && (
+        /* Diamond spear over cross */
+        <>
+          <path d="M8 2.1l3 3.4-3 3.4-3-3.4Z" />
+          <path d="M8 8.9v5M5.6 11.6h4.8" />
+        </>
+      )}
+
+      {planet === "Juno" && (
+        /* Star/scepter over cross */
+        <>
+          <path d="M8 2.2v11.8M5.2 5.5h5.6M5.8 3.3l4.4 4.4M10.2 3.3l-4.4 4.4M5.6 11.5h4.8" />
+        </>
+      )}
+
+      {planet === "Vesta" && (
+        /* Hearth flame / V-altar */
+        <>
+          <path d="M3.5 7.4l4.5 5.4 4.5-5.4" />
+          <path d="M5.4 5.2l2.6 3.2 2.6-3.2M8 2.4v2.6" />
+        </>
+      )}
+
+      {planet === "NN" && (
+        /* Ascending Lunar Node (Omega horseshoe) */
+        <>
+          <circle cx="4.1" cy="11.6" r="1.7" />
+          <circle cx="11.9" cy="11.6" r="1.7" />
+          <path d="M5.1 10.1a4.2 4.2 0 1 1 5.8 0" />
+        </>
+      )}
+    </>
+  );
+}
+
+/**
+ * Crisp, font-independent vector astrological glyphs (16x16 viewBox, currentColor stroke).
+ * Ensures 100% visual consistency across macOS/Windows/iOS (no Apple emoji substitution,
+ * no font mismatch between sans-serif and monospace, and always uses the P-monogram Pluto).
+ */
+export function PlanetGlyph({ planet, className = "w-3.5 h-3.5" }: PlanetGlyphProps) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.55"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={`inline-block shrink-0 align-[-0.18em] ${className}`}
+    >
+      <PlanetGlyphPaths planet={planet} />
     </svg>
   );
 }

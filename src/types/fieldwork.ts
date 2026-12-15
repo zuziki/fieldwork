@@ -10,6 +10,26 @@ export type PlanetId =
   | "Neptune"
   | "Pluto";
 
+export type TraditionalPlanetId =
+  | "Sun"
+  | "Moon"
+  | "Mercury"
+  | "Venus"
+  | "Mars"
+  | "Jupiter"
+  | "Saturn";
+
+export type AsteroidId = "Chiron" | "Ceres" | "Pallas" | "Juno" | "Vesta";
+
+export type MajorAspectType =
+  | "conjunction"
+  | "sextile"
+  | "square"
+  | "trine"
+  | "opposition";
+
+export type EssentialDignity = "domicile" | "exaltation" | "detriment" | "fall";
+
 export type RetrogradePlanetId = Exclude<PlanetId, "Sun" | "Moon">;
 
 export type ZodiacMode = "tropical" | "sidereal";
@@ -309,6 +329,28 @@ export interface FilterState {
   hasConjunctNorthNode: boolean;
   hasConjunctSouthNode: boolean;
   nodalOrb: number;
+  // Searchable Major Aspects & Declination Parallels
+  aspectKind:
+    | "off"
+    | "any-major"
+    | MajorAspectType
+    | "parallel"
+    | "contraparallel"
+    | "any-declination";
+  aspectBodyA: "any" | PlanetId | AsteroidId | "ASC" | "MC";
+  aspectBodyB: "any" | PlanetId | AsteroidId | "ASC" | "MC";
+  aspectOrb: number;
+  declinationOrb: number;
+  // Unaspected Planets (purely Ptolemaic)
+  unaspectedPlanet: "off" | "any" | PlanetId;
+  unaspectedOrb: number;
+  // Essential Dignities & Mutual Receptions
+  dignityFilter: "off" | EssentialDignity;
+  dignityPlanet: "any" | TraditionalPlanetId;
+  hasMutualReception: boolean;
+  // Optional Chiron & Big-4 Asteroids filters (active only when asteroids toggle is ON)
+  asteroidRx: AsteroidId[];
+  asteroidOob: AsteroidId[];
 }
 
 export const DEFAULT_FILTER_STATE: FilterState = {
@@ -355,4 +397,16 @@ export const DEFAULT_FILTER_STATE: FilterState = {
   hasConjunctNorthNode: false,
   hasConjunctSouthNode: false,
   nodalOrb: 5,
+  aspectKind: "off",
+  aspectBodyA: "any",
+  aspectBodyB: "any",
+  aspectOrb: 5,
+  declinationOrb: 1.0,
+  unaspectedPlanet: "off",
+  unaspectedOrb: 7,
+  dignityFilter: "off",
+  dignityPlanet: "any",
+  hasMutualReception: false,
+  asteroidRx: [],
+  asteroidOob: [],
 };

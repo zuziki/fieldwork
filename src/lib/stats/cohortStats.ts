@@ -1,5 +1,9 @@
 import type { ChartRecord, RetrogradePlanetId } from "@/types/fieldwork";
 import { RETROGRADE_PLANETS } from "@/lib/astro/constants";
+import {
+  chartIdentityKey,
+  deduplicateCharts,
+} from "@/lib/astro/chartHelpers";
 
 /**
  * Long-run astronomical population base rates (1900–2050 daily mean)
@@ -181,15 +185,17 @@ export function computeCohortStats(
   allCharts: ChartRecord[],
   baselineMode: BaselineMode = "astronomical"
 ): StatMetricRow[] {
-  const cohortIds = new Set(cohort.map((c) => c.id));
-  const restCharts = allCharts.filter((c) => !cohortIds.has(c.id));
+  const uniqueCohort = deduplicateCharts(cohort).unique;
+  const uniqueAll = deduplicateCharts(allCharts).unique;
+  const cohortKeys = new Set(uniqueCohort.map((c) => chartIdentityKey(c)));
+  const restCharts = uniqueAll.filter((c) => !cohortKeys.has(chartIdentityKey(c)));
 
   const rows: StatMetricRow[] = [];
 
   for (const check of FEATURE_CHECKS) {
     const validCohort = check.requiresTimed
-      ? cohort.filter((c) => !c.untimed && c.enrichment.sect !== null)
-      : cohort;
+      ? uniqueCohort.filter((c) => !c.untimed && c.enrichment.sect !== null)
+      : uniqueCohort;
     const denominator = validCohort.length;
     if (denominator === 0) continue;
 

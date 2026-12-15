@@ -410,6 +410,242 @@ test("aspectPatterns detects T-Square, Grand Cross, Grand Trine, Kite, Yod, cros
   assert.equal(bal.hasSingleton, true);
 });
 
+test("Phase 2: stats deduplication counts doubled/tripled charts only once", async () => {
+  const { deduplicateCharts } = await import("./chartHelpers");
+  const { computeCohortStats } = await import("../stats/cohortStats");
+
+  const e = enrichChart({
+    birthDate: "1879-03-14",
+    birthTime: "11:30",
+    untimed: false,
+    utcOffsetMinutes: 40,
+    lat: 48.4,
+    lon: 9.98,
+  });
+
+  const baseChart = {
+    id: "1",
+    collectionId: "c1",
+    name: "Albert Einstein",
+    birthDate: "1879-03-14",
+    birthTime: "11:30",
+    untimed: false,
+    utcOffsetMinutes: 40,
+    lat: 48.4,
+    lon: 9.98,
+    roddenRating: "AA" as const,
+    tags: ["scientist"],
+    notes: "",
+    customFields: {},
+    enrichment: e,
+    createdAt: 0,
+    updatedAt: 0,
+  };
+
+  const doubled = [
+    baseChart,
+    { ...baseChart, id: "2", name: "  albert  einstein ", tags: ["scientist", "physicist"] },
+    { ...baseChart, id: "3" },
+  ];
+
+  const dedup = deduplicateCharts(doubled);
+  assert.equal(dedup.unique.length, 1);
+  assert.equal(dedup.duplicateCount, 2);
+  assert.equal(dedup.unique[0].id, "2", "Should keep richest copy with more tags");
+
+  const stats = computeCohortStats(doubled, doubled, "astronomical");
+  assert.ok(stats.length > 0);
+  assert.equal(stats[0].denominator, 1, "Stats denominator must deduplicate repeated charts");
+});
+
+test("Phase 2: Major Aspects, Declination Parallels, Unaspected Planets, Essential Dignities & Mutual Receptions", async () => {
+  const {
+    chartMatchesAspectQuery,
+    getChartDignities,
+    getUnaspectedPlanets,
+  } = await import("./aspectsAndDignities");
+
+  const base = enrichChart({
+    birthDate: "1990-06-15",
+    birthTime: "10:15",
+    untimed: false,
+    utcOffsetMinutes: 0,
+    lat: 51.5,
+    lon: 0,
+  });
+
+  // Construct synthetic chart:
+  // Sun in Leo (135° Domicile), Moon in Taurus (45° Exaltation, square Sun!),
+  // Mars in Taurus (47° Detriment) + Venus in Aries (17° Detriment) -> Mutual Reception by Domicile!
+  // Jupiter at 292° (Capricorn Fall) — isolated from all others by >15° -> Unaspected!
+  // Sun dec +15.2°, Saturn dec +15.6° -> Parallel (0.4°); Moon dec -15.3° -> Contraparallel to Sun!
+  const planets = { ...base.planets };
+  const setP = (id: keyof typeof planets, lon: number, dec: number) => {
+    planets[id] = { ...planets[id], lon, dec };
+  };
+  setP("Sun", 135, 15.2);
+  setP("Moon", 45, -15.3);
+  setP("Mercury", 136, 12.0);
+  setP("Venus", 17, 6.0);
+  setP("Mars", 47, 17.5);
+  setP("Jupiter", 297, -21.0); // isolated: nearest Ptolemaic aspect >= 10° away
+  setP("Saturn", 315, 15.6); // opposite Sun (180°), parallel Sun
+  setP("Uranus", 225, -10.0); // square Sun
+  setP("Neptune", 226, -11.0);
+  setP("Pluto", 137, 8.0);
+
+  const chart = {
+    id: "p2",
+    collectionId: "c1",
+    name: "Aspect Test",
+    birthDate: "1990-06-15",
+    birthTime: "10:15",
+    untimed: false,
+    utcOffsetMinutes: 0,
+    lat: 51.5,
+    lon: 0,
+    roddenRating: "AA" as const,
+    tags: [],
+    notes: "",
+    customFields: {},
+    enrichment: { ...base, planets },
+    createdAt: 0,
+    updatedAt: 0,
+  };
+
+  assert.equal(chartMatchesAspectQuery(chart, "Sun", "Moon", "square", 5, 1.0, false), true);
+  assert.equal(chartMatchesAspectQuery(chart, "Sun", "Saturn", "parallel", 5, 1.0, false), true);
+  assert.equal(chartMatchesAspectQuery(chart, "Sun", "Moon", "contraparallel", 5, 1.0, false), true);
+  assert.equal(chartMatchesAspectQuery(chart, "Sun", "Jupiter", "any-major", 5, 1.0, false), false);
+
+  const unasp = getUnaspectedPlanets(chart, 7);
+  assert.deepEqual(unasp, ["Jupiter"]);
+
+  const dig = getChartDignities(chart, "tropical");
+  assert.ok(dig.byPlanet.Sun.includes("domicile"));
+  assert.ok(dig.byPlanet.Moon.includes("exaltation"));
+  assert.ok(dig.byPlanet.Jupiter.includes("fall"));
+  assert.ok(
+    dig.mutualReceptions.some(
+      (mr) =>
+        mr.kind === "domicile" &&
+        ((mr.planetA === "Venus" && mr.planetB === "Mars") ||
+          (mr.planetA === "Mars" && mr.planetB === "Venus"))
+    )
+  );
+});
+
+test("Phase 2: Chiron & Big-4 Asteroids, AstroDatabank XML Importer, 25k Rocks Handoff, and Batch Transit/Eclipse Scanner", async () => {
+  const { getChartAsteroids, ASTEROID_IDS } = await import("./asteroids");
+  const { parseAdbXml } = await import("../importers/adbXml");
+  const { build25kRocksUrl } = await import("../handoff/rocks25k");
+  const { scanBatchTransits, scanBatchEclipseHits } = await import("./transitScanner");
+  const { ALL_ECLIPSES } = await import("./indices");
+
+  // 1. Chiron & Big-4 Asteroids
+  const einsteinEnr = enrichChart({
+    birthDate: "1879-03-14",
+    birthTime: "11:30",
+    untimed: false,
+    utcOffsetMinutes: 40,
+    lat: 48.4,
+    lon: 9.98,
+  });
+  const ast = getChartAsteroids(einsteinEnr);
+  assert.equal(Object.keys(ast).length, ASTEROID_IDS.length);
+  for (const id of ASTEROID_IDS) {
+    assert.ok(ast[id].lon >= 0 && ast[id].lon < 360);
+    assert.ok(Math.abs(ast[id].dec) <= 45);
+  }
+
+  // 2. AstroDatabank XML Importer
+  const sampleXml = `<?xml version="1.0" encoding="UTF-8"?>
+<astrodatabank_export_file>
+  <adb_entry adb_id="1234">
+    <public_data>
+      <name>Albert Einstein</name>
+      <gender>M</gender>
+      <roddenrating>AA</roddenrating>
+      <bdata>
+        <sbdate>1879/03/14</sbdate>
+        <sbtime jd_ut="2407422.951389">11:30</sbtime>
+        <place slati="48n24" slong="9e59">Ulm</place>
+        <country>Germany</country>
+      </bdata>
+    </public_data>
+    <research_data>
+      <categories>
+        <category>Vocation : Science : Physics</category>
+      </categories>
+    </research_data>
+    <text_data>
+      <short_bio>Theoretical physicist</short_bio>
+    </text_data>
+  </adb_entry>
+</astrodatabank_export_file>`;
+  const xmlDrafts = parseAdbXml(sampleXml);
+  assert.equal(xmlDrafts.length, 1);
+  assert.equal(xmlDrafts[0].name, "Albert Einstein");
+  assert.equal(xmlDrafts[0].birthDate, "1879-03-14");
+  assert.equal(xmlDrafts[0].birthTime, "11:30");
+  assert.equal(xmlDrafts[0].roddenRating, "AA");
+  assert.ok(Math.abs((xmlDrafts[0].lat ?? 0) - 48.4) < 0.05);
+  assert.ok(Math.abs((xmlDrafts[0].lon ?? 0) - 9.98) < 0.05);
+  assert.ok(Math.abs(xmlDrafts[0].utcOffsetMinutes - 40) <= 2);
+  assert.ok(xmlDrafts[0].tags.includes("physics"));
+
+  // 3. 25k Rocks Deep-Link Handoff
+  const einsteinChart = {
+    id: "e1",
+    collectionId: "c1",
+    name: "Albert Einstein",
+    birthDate: "1879-03-14",
+    birthTime: "11:30",
+    untimed: false,
+    utcOffsetMinutes: 40,
+    city: "Ulm",
+    country: "Germany",
+    lat: 48.4,
+    lon: 9.98,
+    roddenRating: "AA" as const,
+    tags: [],
+    notes: "",
+    customFields: {},
+    enrichment: einsteinEnr,
+    createdAt: 0,
+    updatedAt: 0,
+  };
+  const url = build25kRocksUrl(einsteinChart, "tropical", "true");
+  assert.ok(url.startsWith("https://25k-rocks.vercel.app/#chart="));
+  const b64 = url.split("#chart=")[1].replace(/-/g, "+").replace(/_/g, "/");
+  const decoded = JSON.parse(Buffer.from(b64, "base64").toString("utf8"));
+  assert.equal(decoded.v, 1);
+  assert.equal(decoded.input.birthDate, "1879-03-14");
+  assert.equal(decoded.input.trueNode, true);
+
+  // 4. Batch Transit & Eclipse Scanner
+  const tScan = scanBatchTransits(
+    [einsteinChart],
+    "1879-03-14",
+    ["Sun"],
+    ["conjunction"],
+    1.5,
+    "true"
+  );
+  assert.equal(tScan.results.length, 1);
+  assert.ok(tScan.results[0].hits.some((h) => h.natalTarget === "Sun"));
+
+  // Synthetic eclipse right on Einstein's Sun
+  const synthEclipse = {
+    ...ALL_ECLIPSES[0],
+    lon: einsteinEnr.planets.Sun.lon,
+  };
+  const eScan = scanBatchEclipseHits([einsteinChart], synthEclipse, ["conjunction"], 1.0);
+  assert.equal(eScan.length, 1);
+  assert.ok(eScan[0].hits.some((h) => h.natalTarget === "Sun"));
+});
+
+
 
 
 
