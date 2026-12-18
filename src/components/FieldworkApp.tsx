@@ -42,6 +42,7 @@ import {
 } from "@/lib/db/fieldworkDb";
 import { countActiveFilters, filterCharts } from "@/lib/filters/filterCharts";
 import { buildEnrichedCsv, downloadTextFile } from "@/lib/exporters/exportCsv";
+import { buildQuickChartQck } from "@/lib/exporters/exportQck";
 import {
   RETROGRADE_PLANETS,
   applyZodiac,
@@ -87,6 +88,10 @@ export function FieldworkApp() {
         setIncludeAsteroids(true);
       }
     } catch {}
+    // Request persistent browser storage so IndexedDB databases survive automatic cleanup
+    if (typeof navigator !== "undefined" && navigator.storage?.persist) {
+      navigator.storage.persist().catch(() => {});
+    }
   }, []);
 
   const handleChangeNodeMode = (next: NodeMode) => {
@@ -238,12 +243,37 @@ export function FieldworkApp() {
   });
 
   // Batch enrich & import using Web Worker (deduplicates both against DB and within the same file!)
-  const handleImportDrafts = async (drafts: ParsedChartDraft[]) => {
-    if (!activeCollectionId || drafts.length === 0) return;
+  const handleImportDrafts = async (
+    drafts: ParsedChartDraft[],
+    newDatabaseName?: string
+  ) => {
+    if (drafts.length === 0) return;
+    if (!newDatabaseName && !activeCollectionId) return;
 
-    const existingKeys = new Set(
-      charts.map((c) => chartDedupKey(c.name, c.birthDate, c.birthTime))
-    );
+    let targetColId = activeCollectionId;
+    let existingKeys: Set<string>;
+    const now = Date.now();
+
+    if (newDatabaseName && newDatabaseName.trim()) {
+      const col: CollectionRecord = {
+        id: makeId(),
+        name: newDatabaseName.trim(),
+        description: "",
+        createdAt: now,
+        updatedAt: now,
+      };
+      await db.collections.add(col);
+      targetColId = col.id;
+      existingKeys = new Set<string>();
+      setSelectedRowIds(new Set());
+      setSelectedChartId(null);
+      setFilters(DEFAULT_FILTER_STATE);
+    } else {
+      existingKeys = new Set(
+        charts.map((c) => chartDedupKey(c.name, c.birthDate, c.birthTime))
+      );
+    }
+
     const uniqueDrafts: ParsedChartDraft[] = [];
     for (const d of drafts) {
       const key = chartDedupKey(d.name, d.birthDate, d.birthTime);
@@ -251,10 +281,12 @@ export function FieldworkApp() {
       existingKeys.add(key);
       uniqueDrafts.push(d);
     }
-    if (uniqueDrafts.length === 0) return;
+    if (uniqueDrafts.length === 0) {
+      if (newDatabaseName) await refreshData(targetColId);
+      return;
+    }
 
     setImportingProgress({ done: 0, total: uniqueDrafts.length });
-    const now = Date.now();
 
     const enrichAll = async (): Promise<ChartRecord[]> => {
       if (typeof Worker !== "undefined" && uniqueDrafts.length >= 15) {
@@ -282,7 +314,7 @@ export function FieldworkApp() {
                   const d = uniqueDrafts[Number(r.id)];
                   return {
                     id: makeId(),
-                    collectionId: activeCollectionId,
+                    collectionId: targetColId,
                     ...d,
                     enrichment: r.enrichment,
                     createdAt: now,
@@ -300,7 +332,7 @@ export function FieldworkApp() {
 
       return uniqueDrafts.map((d) => ({
         id: makeId(),
-        collectionId: activeCollectionId,
+        collectionId: targetColId,
         ...d,
         enrichment: enrichChart({
           birthDate: d.birthDate,
@@ -318,7 +350,7 @@ export function FieldworkApp() {
     const records = await enrichAll();
     await db.charts.bulkAdd(records);
     setImportingProgress(null);
-    await refreshData(activeCollectionId);
+    await refreshData(targetColId);
   };
 
   const handleUpdateChart = async (
@@ -401,7 +433,7 @@ export function FieldworkApp() {
       !confirm(
         `Delete ${selectedRowIds.size} selected chart${
           selectedRowIds.size === 1 ? "" : "s"
-        } from this collection? This cannot be undone.`
+        } from this database? This cannot be undone.`
       )
     ) {
       return;
@@ -416,7 +448,7 @@ export function FieldworkApp() {
   };
 
   const handleCreateCollection = async () => {
-    const name = prompt("New collection / database name (e.g. Clients, Musicians):");
+    const name = prompt("New database name (e.g. Clients, Musicians):");
     if (!name || !name.trim()) return;
     const now = Date.now();
     const col: CollectionRecord = {
@@ -439,7 +471,7 @@ export function FieldworkApp() {
     if (collections.length > 1) {
       if (
         !confirm(
-          `Delete collection "${active.name}" and all ${charts.length} charts inside it?`
+          `Delete database "${active.name}" and all ${charts.length} charts inside it?`
         )
       ) {
         return;
@@ -708,6 +740,20 @@ export function FieldworkApp() {
                 title="Export filtered charts with all computed astronomical columns as CSV"
               >
                 <Download className="w-3.5 h-3.5" /> Enriched CSV
+              </button>
+              <button
+                onClick={() => {
+                  const qck = buildQuickChartQck(filteredCharts);
+                  downloadTextFile(
+                    qck,
+                    `sifter-quickchart-${new Date().toISOString().slice(0, 10)}.qck`,
+                    "text/plain;charset=utf-8;"
+                  );
+                }}
+                className="px-2.5 py-1.5 border border-[var(--border-hairline)] hover:bg-[var(--bg-canvas)] rounded-md font-medium text-[var(--text-secondary)] flex items-center gap-1 cursor-pointer"
+                title="Export filtered charts as Quick*Chart (.qck) for direct import into Astro Gold or Solar Fire (includes tags & notes in comments)"
+              >
+                <Download className="w-3.5 h-3.5" /> .qck
               </button>
               <button
                 onClick={() => {
@@ -1214,6 +1260,9 @@ export function FieldworkApp() {
         onClose={() => setImportOpen(false)}
         onImportDrafts={handleImportDrafts}
         importingProgress={importingProgress}
+        activeCollectionName={
+          collections.find((c) => c.id === activeCollectionId)?.name
+        }
       />
     </div>
   );

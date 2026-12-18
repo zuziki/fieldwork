@@ -52,20 +52,23 @@ export const ASPECT_ORB_CONFIGS: Record<AspectOrbPreset, AspectOrbConfig> = {
 export interface TSquarePattern {
   kind: "t-square";
   apex: PlanetId;
+  apexes: PlanetId[];
   arms: [PlanetId, PlanetId];
+  armA: PlanetId[];
+  armB: PlanetId[];
   maxOrb: number;
 }
 
 export interface GrandCrossPattern {
   kind: "grand-cross";
-  planets: [PlanetId, PlanetId, PlanetId, PlanetId];
+  planets: PlanetId[];
   modality: Modality;
   maxOrb: number;
 }
 
 export interface GrandTrinePattern {
   kind: "grand-trine";
-  planets: [PlanetId, PlanetId, PlanetId];
+  planets: PlanetId[];
   element: Element;
   maxOrb: number;
 }
@@ -73,7 +76,8 @@ export interface GrandTrinePattern {
 export interface KitePattern {
   kind: "kite";
   focal: PlanetId;
-  trine: [PlanetId, PlanetId, PlanetId];
+  focals: PlanetId[];
+  trine: PlanetId[];
   element: Element;
   maxOrb: number;
 }
@@ -81,7 +85,10 @@ export interface KitePattern {
 export interface YodPattern {
   kind: "yod";
   apex: PlanetId;
+  apexes: PlanetId[];
   base: [PlanetId, PlanetId];
+  baseA: PlanetId[];
+  baseB: PlanetId[];
   maxOrb: number;
 }
 
@@ -284,15 +291,19 @@ export function detectChartPatterns(
   gcCandidates.sort((a, b) => a.maxOrb - b.maxOrb);
   const grandCrosses: GrandCrossPattern[] = [];
   for (const gc of gcCandidates) {
-    if (
-      !grandCrosses.some((ex) =>
-        verticesClusterOverlap(
-          gc.planets.map((p) => lons[p]),
-          ex.planets.map((p) => lons[p])
-        )
+    const existing = grandCrosses.find((ex) =>
+      verticesClusterOverlap(
+        gc.planets.map((p) => lons[p]),
+        ex.planets.map((p) => lons[p]),
+        12
       )
-    ) {
-      grandCrosses.push(gc);
+    );
+    if (existing) {
+      for (const p of gc.planets) {
+        if (!existing.planets.includes(p)) existing.planets.push(p);
+      }
+    } else {
+      grandCrosses.push({ ...gc, planets: [...gc.planets] });
     }
   }
 
@@ -325,7 +336,10 @@ export function detectChartPatterns(
         tsCandidates.push({
           kind: "t-square",
           apex,
+          apexes: [apex],
           arms: [p1, p2],
+          armA: [p1],
+          armB: [p2],
           maxOrb: Number(Math.max(oppOrb, sq1, sq2).toFixed(2)),
         });
       }
@@ -334,19 +348,35 @@ export function detectChartPatterns(
   tsCandidates.sort((a, b) => a.maxOrb - b.maxOrb);
   const tSquares: TSquarePattern[] = [];
   for (const ts of tsCandidates) {
-    const verts = [lons[ts.apex], lons[ts.arms[0]], lons[ts.arms[1]]];
-    if (
-      !tSquares.some(
-        (ex) =>
-          ex.apex === ts.apex ||
-          verticesClusterOverlap(verts, [
-            lons[ex.apex],
-            lons[ex.arms[0]],
-            lons[ex.arms[1]],
-          ])
-      )
-    ) {
-      tSquares.push(ts);
+    const existing = tSquares.find((ex) => {
+      const apexClose = angularDistance(lons[ts.apex], lons[ex.apex]) <= 12;
+      if (!apexClose) return false;
+      const directMatch =
+        angularDistance(lons[ts.arms[0]], lons[ex.arms[0]]) <= 12 &&
+        angularDistance(lons[ts.arms[1]], lons[ex.arms[1]]) <= 12;
+      const swappedMatch =
+        angularDistance(lons[ts.arms[0]], lons[ex.arms[1]]) <= 12 &&
+        angularDistance(lons[ts.arms[1]], lons[ex.arms[0]]) <= 12;
+      return directMatch || swappedMatch;
+    });
+    if (existing) {
+      if (!existing.apexes.includes(ts.apex)) existing.apexes.push(ts.apex);
+      for (const arm of ts.arms) {
+        const dA = angularDistance(lons[arm], lons[existing.arms[0]]);
+        const dB = angularDistance(lons[arm], lons[existing.arms[1]]);
+        if (dA <= dB) {
+          if (!existing.armA.includes(arm)) existing.armA.push(arm);
+        } else {
+          if (!existing.armB.includes(arm)) existing.armB.push(arm);
+        }
+      }
+    } else {
+      tSquares.push({
+        ...ts,
+        apexes: [ts.apex],
+        armA: [ts.arms[0]],
+        armB: [ts.arms[1]],
+      });
     }
   }
 
@@ -377,15 +407,19 @@ export function detectChartPatterns(
   gtCandidates.sort((a, b) => a.maxOrb - b.maxOrb);
   const grandTrines: GrandTrinePattern[] = [];
   for (const gt of gtCandidates) {
-    if (
-      !grandTrines.some((ex) =>
-        verticesClusterOverlap(
-          gt.planets.map((p) => lons[p]),
-          ex.planets.map((p) => lons[p])
-        )
+    const existing = grandTrines.find((ex) =>
+      verticesClusterOverlap(
+        gt.planets.map((p) => lons[p]),
+        ex.planets.map((p) => lons[p]),
+        12
       )
-    ) {
-      grandTrines.push(gt);
+    );
+    if (existing) {
+      for (const p of gt.planets) {
+        if (!existing.planets.includes(p)) existing.planets.push(p);
+      }
+    } else {
+      grandTrines.push({ ...gt, planets: [...gt.planets] });
     }
   }
 
@@ -408,7 +442,8 @@ export function detectChartPatterns(
         kiteCandidates.push({
           kind: "kite",
           focal,
-          trine: gt.planets,
+          focals: [focal],
+          trine: [...gt.planets],
           element: gt.element,
           maxOrb: Number(Math.max(gt.maxOrb, oppOrb, sex1, sex2).toFixed(2)),
         });
@@ -418,17 +453,22 @@ export function detectChartPatterns(
   kiteCandidates.sort((a, b) => a.maxOrb - b.maxOrb);
   const kites: KitePattern[] = [];
   for (const kt of kiteCandidates) {
-    if (
-      !kites.some(
-        (ex) =>
-          ex.focal === kt.focal ||
-          verticesClusterOverlap(
-            [lons[kt.focal], ...kt.trine.map((p) => lons[p])],
-            [lons[ex.focal], ...ex.trine.map((p) => lons[p])]
-          )
-      )
-    ) {
-      kites.push(kt);
+    const existing = kites.find(
+      (ex) =>
+        angularDistance(lons[kt.focal], lons[ex.focal]) <= 12 &&
+        verticesClusterOverlap(
+          kt.trine.map((p) => lons[p]),
+          ex.trine.map((p) => lons[p]),
+          12
+        )
+    );
+    if (existing) {
+      if (!existing.focals.includes(kt.focal)) existing.focals.push(kt.focal);
+      for (const p of kt.trine) {
+        if (!existing.trine.includes(p)) existing.trine.push(p);
+      }
+    } else {
+      kites.push({ ...kt, focals: [kt.focal], trine: [...kt.trine] });
     }
   }
 
@@ -452,7 +492,10 @@ export function detectChartPatterns(
         yodCandidates.push({
           kind: "yod",
           apex,
+          apexes: [apex],
           base: [p1, p2],
+          baseA: [p1],
+          baseB: [p2],
           maxOrb: Number(Math.max(sexOrb, q1, q2).toFixed(2)),
         });
       }
@@ -461,19 +504,35 @@ export function detectChartPatterns(
   yodCandidates.sort((a, b) => a.maxOrb - b.maxOrb);
   const yods: YodPattern[] = [];
   for (const y of yodCandidates) {
-    const verts = [lons[y.apex], lons[y.base[0]], lons[y.base[1]]];
-    if (
-      !yods.some(
-        (ex) =>
-          ex.apex === y.apex ||
-          verticesClusterOverlap(verts, [
-            lons[ex.apex],
-            lons[ex.base[0]],
-            lons[ex.base[1]],
-          ])
-      )
-    ) {
-      yods.push(y);
+    const existing = yods.find((ex) => {
+      const apexClose = angularDistance(lons[y.apex], lons[ex.apex]) <= 12;
+      if (!apexClose) return false;
+      const directMatch =
+        angularDistance(lons[y.base[0]], lons[ex.base[0]]) <= 12 &&
+        angularDistance(lons[y.base[1]], lons[ex.base[1]]) <= 12;
+      const swappedMatch =
+        angularDistance(lons[y.base[0]], lons[ex.base[1]]) <= 12 &&
+        angularDistance(lons[y.base[1]], lons[ex.base[0]]) <= 12;
+      return directMatch || swappedMatch;
+    });
+    if (existing) {
+      if (!existing.apexes.includes(y.apex)) existing.apexes.push(y.apex);
+      for (const b of y.base) {
+        const dA = angularDistance(lons[b], lons[existing.base[0]]);
+        const dB = angularDistance(lons[b], lons[existing.base[1]]);
+        if (dA <= dB) {
+          if (!existing.baseA.includes(b)) existing.baseA.push(b);
+        } else {
+          if (!existing.baseB.includes(b)) existing.baseB.push(b);
+        }
+      }
+    } else {
+      yods.push({
+        ...y,
+        apexes: [y.apex],
+        baseA: [y.base[0]],
+        baseB: [y.base[1]],
+      });
     }
   }
 

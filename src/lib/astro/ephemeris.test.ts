@@ -645,8 +645,90 @@ test("Phase 2: Chiron & Big-4 Asteroids, AstroDatabank XML Importer, 25k Rocks H
   assert.ok(eScan[0].hits.some((h) => h.natalTarget === "Sun"));
 });
 
+test("QuickChart (.qck) export round-trips cleanly with tags, notes, and Rodden rating in comment", async () => {
+  const { buildQuickChartQck } = await import("../exporters/exportQck");
+  const { parseQck } = await import("../importers/qck");
 
+  const enr = enrichChart({
+    birthDate: "1940-04-25",
+    birthTime: "11:02",
+    untimed: false,
+    utcOffsetMinutes: -300,
+    lat: 40.71,
+    lon: -74.01,
+  });
 
+  const sampleChart = {
+    id: "q1",
+    collectionId: "c1",
+    name: "Al Pacino",
+    birthDate: "1940-04-25",
+    birthTime: "11:02",
+    untimed: false,
+    utcOffsetMinutes: -300,
+    city: "New York",
+    country: "USA",
+    lat: 40.71,
+    lon: -74.01,
+    roddenRating: "AA" as const,
+    tags: ["actor", "oscar"],
+    notes: "Born in East Harlem; PLE opposite Saturn",
+    customFields: {},
+    enrichment: enr,
+    createdAt: 0,
+    updatedAt: 0,
+  };
 
+  const qckText = buildQuickChartQck([sampleChart]);
+  assert.ok(qckText.includes("Al Pacino"));
+  assert.ok(qckText.includes("25 Apr 1940"));
+  assert.ok(qckText.includes("11:02"));
+  assert.ok(qckText.includes("#actor #oscar"));
+  assert.ok(qckText.includes("Born in East Harlem"));
 
+  const parsed = parseQck(qckText);
+  assert.equal(parsed.length, 1);
+  assert.equal(parsed[0].name, "Al Pacino");
+  assert.equal(parsed[0].birthDate, "1940-04-25");
+  assert.equal(parsed[0].birthTime, "11:02");
+  assert.equal(parsed[0].utcOffsetMinutes, -300);
+  assert.equal(parsed[0].roddenRating, "AA");
+  assert.ok(Math.abs(parsed[0].lat - 40.71) < 0.05);
+  assert.ok(Math.abs(parsed[0].lon - -74.01) < 0.05);
+});
 
+test("Multi-apex T-Square lists all co-located apex planets (Uranus 28°30' Lib, Jupiter 24°02' Ari, Mercury 24°08' Can + Saturn 23°42' Can)", async () => {
+  const { detectChartPatterns } = await import("./aspectPatterns");
+  const base = enrichChart({
+    birthDate: "1990-06-15",
+    birthTime: "10:15",
+    untimed: false,
+    utcOffsetMinutes: 0,
+    lat: 51.5,
+    lon: 0,
+  });
+
+  const planets = { ...base.planets };
+  const lons: Record<string, number> = {
+    Uranus: 180 + 28 + 30 / 60, // 28°30' Libra = 208.5°
+    Jupiter: 0 + 24 + 2 / 60,   // 24°02' Aries = 24.033°
+    Mercury: 90 + 24 + 8 / 60,  // 24°08' Cancer = 114.133°
+    Saturn: 90 + 23 + 42 / 60,  // 23°42' Cancer = 113.7°
+    Sun: 55,
+    Moon: 310,
+    Venus: 155,
+    Mars: 255,
+    Neptune: 335,
+    Pluto: 150,
+  };
+  for (const [id, lon] of Object.entries(lons)) {
+    const k = id as keyof typeof planets;
+    planets[k] = { ...planets[k], lon };
+  }
+
+  const res = detectChartPatterns({ ...base, planets }, "standard", "tropical");
+  assert.equal(res.tSquares.length, 1);
+  assert.ok(res.tSquares[0].apexes.includes("Mercury"), "Mercury should be listed as apex");
+  assert.ok(res.tSquares[0].apexes.includes("Saturn"), "Saturn should also be listed as apex");
+  assert.equal(res.tSquares[0].apexes.length, 2);
+});

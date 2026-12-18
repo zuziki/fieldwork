@@ -19,8 +19,12 @@ import type { RoddenRating } from "@/types/fieldwork";
 
 interface ImportModalProps {
   open: boolean;
+  activeCollectionName?: string;
   onClose: () => void;
-  onImportDrafts: (drafts: ParsedChartDraft[]) => Promise<void>;
+  onImportDrafts: (
+    drafts: ParsedChartDraft[],
+    newDatabaseName?: string
+  ) => Promise<void>;
   importingProgress: { done: number; total: number } | null;
 }
 
@@ -28,6 +32,7 @@ type TabMode = "file" | "paste" | "single";
 
 export function ImportModal({
   open,
+  activeCollectionName,
   onClose,
   onImportDrafts,
   importingProgress,
@@ -38,6 +43,8 @@ export function ImportModal({
   const [tabularPreview, setTabularPreview] = React.useState<TabularPreview | null>(null);
   const [mapping, setMapping] = React.useState<ColumnMapping | null>(null);
   const [pasteText, setPasteText] = React.useState("");
+  const [createNewDb, setCreateNewDb] = React.useState(false);
+  const [newDbName, setNewDbName] = React.useState("");
 
   // Single chart form state
   const [sName, setSName] = React.useState("");
@@ -53,6 +60,8 @@ export function ImportModal({
     setTab("file");
     setError(null);
     setDragging(false);
+    setCreateNewDb(false);
+    setNewDbName("");
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
@@ -124,7 +133,9 @@ export function ImportModal({
         throw new Error("No valid charts found in the selected file(s).");
       }
 
-      await onImportDrafts(allDrafts);
+      const fallbackName = files[0]?.name.replace(/\.[^.]+$/, "").trim() || "Imported Database";
+      const targetDb = createNewDb ? newDbName.trim() || fallbackName : undefined;
+      await onImportDrafts(allDrafts, targetDb);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to parse file.");
@@ -134,7 +145,8 @@ export function ImportModal({
   const confirmTabularImport = async () => {
     if (!tabularPreview || !mapping) return;
     const drafts = mapTabularRowsToDrafts(tabularPreview.rows, mapping);
-    await onImportDrafts(drafts);
+    const targetDb = createNewDb ? newDbName.trim() || "Imported Database" : undefined;
+    await onImportDrafts(drafts, targetDb);
     setTabularPreview(null);
     setMapping(null);
     onClose();
@@ -283,6 +295,33 @@ export function ImportModal({
 
           {tab === "file" && !tabularPreview && (
             <>
+              <div className="flex items-center justify-between gap-2 flex-wrap px-3 py-2 rounded-lg bg-[var(--bg-canvas)] border border-[var(--border-hairline)] text-xs">
+                <label className="flex items-center gap-2 text-[var(--text-secondary)] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={createNewDb}
+                    onChange={(e) => setCreateNewDb(e.target.checked)}
+                    className="rounded accent-[#3d4a63] dark:accent-[#8ea2c4]"
+                  />
+                  <span>
+                    Import into a <strong>new separate database</strong>
+                  </span>
+                </label>
+                {createNewDb ? (
+                  <input
+                    type="text"
+                    value={newDbName}
+                    onChange={(e) => setNewDbName(e.target.value)}
+                    placeholder="Database name (defaults to filename)"
+                    className="px-2 py-1 text-xs border border-[var(--border-strong)] rounded bg-[var(--bg-surface)] w-56"
+                  />
+                ) : (
+                  <span className="text-[11px] text-[var(--text-muted)] truncate max-w-56">
+                    Adding to: <strong className="text-[var(--text-secondary)]">{activeCollectionName || "Active database"}</strong>
+                  </span>
+                )}
+              </div>
+
               <label
                 onDragOver={(e) => {
                   e.preventDefault();

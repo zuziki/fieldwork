@@ -2,9 +2,17 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "The Sifter — Astrological Research & Database Workbench",
+  title: "The Sifter — Chart Database Filter & Ephemeris Tool",
   description:
-    "Local-first astrological research workbench for batch-enriching, sifting, and statistically analyzing birth chart collections across retrogrades, stations, eclipses, aspects, dignities, and prenatal lunations.",
+    "Local-first browser tool for batch-enriching, filtering, and analyzing birth chart databases across retrogrades, stations, eclipses, aspects, dignities, and prenatal lunations.",
+  openGraph: {
+    title: "The Sifter — Chart Database Filter & Ephemeris Tool",
+    description:
+      "Local-first browser tool for batch-enriching, filtering, and analyzing birth chart databases across retrogrades, stations, eclipses, aspects, dignities, and prenatal lunations.",
+    url: "https://thesifter.vercel.app/",
+    siteName: "The Sifter",
+    type: "website",
+  },
 };
 
 const themeInitScript = `

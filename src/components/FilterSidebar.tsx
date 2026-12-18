@@ -578,7 +578,7 @@ export function FilterSidebar({
         >
           <div className="flex items-center gap-1 mb-2 text-[11px]">
             <span className="text-[var(--text-muted)] mr-1">Orb:</span>
-            {[3, 5, 8].map((orb) => (
+            {[3, 5, 8, 10].map((orb) => (
               <button
                 key={orb}
                 onClick={() => set("nodalOrb", orb)}
@@ -727,7 +727,7 @@ export function FilterSidebar({
                           ±{orb}°
                         </button>
                       ))
-                    : [2, 5, 8].map((orb) => (
+                    : [2, 5, 8, 10].map((orb) => (
                         <button
                           key={orb}
                           onClick={() => set("aspectOrb", orb)}
@@ -772,7 +772,7 @@ export function FilterSidebar({
               {filters.unaspectedPlanet && filters.unaspectedPlanet !== "off" && (
                 <div className="flex items-center gap-1 text-[11px]">
                   <span className="text-[var(--text-muted)] mr-1">Orb:</span>
-                  {[5, 7, 8].map((orb) => (
+                  {[5, 7, 10].map((orb) => (
                     <button
                       key={orb}
                       onClick={() => set("unaspectedOrb", orb)}

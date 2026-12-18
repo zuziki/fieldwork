@@ -269,7 +269,7 @@ export function ChartDossierDrawer({
               target="_blank"
               rel="noopener noreferrer"
               className="px-2 py-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:bg-[var(--bg-subtle)] text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1 transition"
-              title="Open this chart in 25k Rocks asteroid workbench (passed via local URL hash — zero server upload)"
+              title="Open this chart in 25k Rocks asteroid tool (passed via local URL hash — zero server upload)"
             >
               <span>25k Rocks</span>
               <ExternalLink className="w-3 h-3" />
@@ -860,19 +860,26 @@ export function ChartDossierDrawer({
                 {patterns.tSquares.map((ts, idx) => (
                   <span
                     key={`ts-${idx}`}
-                    className="px-2 py-0.5 rounded badge-station font-medium inline-flex items-center gap-1"
-                    title={`T-Square: ${ts.arms[0]} ☍ ${ts.arms[1]} □ Apex ${ts.apex} · max orb ${ts.maxOrb}° (${orbCfg.label})`}
+                    className="px-2 py-0.5 rounded badge-station font-medium inline-flex items-center gap-1 flex-wrap"
+                    title={`T-Square: ${ts.armA.join("/")} ☍ ${ts.armB.join("/")} □ Apex ${ts.apexes.join(", ")} · tightest orb ${ts.maxOrb}° (${orbCfg.label})`}
                   >
                     <span>T-Square · Apex</span>
-                    <PlanetGlyph planet={ts.apex} className="w-3.5 h-3.5" />
-                    <span>{ts.apex}</span>
+                    {ts.apexes.map((p, pIdx) => (
+                      <span key={p} className="inline-flex items-center gap-0.5">
+                        <PlanetGlyph planet={p} className="w-3.5 h-3.5" />
+                        <span>
+                          {p}
+                          {pIdx < ts.apexes.length - 1 ? "," : ""}
+                        </span>
+                      </span>
+                    ))}
                   </span>
                 ))}
                 {patterns.grandTrines.map((gt, idx) => (
                   <span
                     key={`gt-${idx}`}
                     className="px-2 py-0.5 rounded badge-oob font-medium inline-flex items-center gap-1 flex-wrap"
-                    title={`Grand Trine (${gt.element}): ${gt.planets.join(" △ ")} · max orb ${gt.maxOrb}° (${orbCfg.label})`}
+                    title={`Grand Trine (${gt.element}): ${gt.planets.join(" △ ")} · tightest orb ${gt.maxOrb}° (${orbCfg.label})`}
                   >
                     <span>Grand Trine ({gt.element}):</span>
                     {gt.planets.map((p) => (
@@ -883,23 +890,37 @@ export function ChartDossierDrawer({
                 {patterns.kites.map((kt, idx) => (
                   <span
                     key={`kt-${idx}`}
-                    className="px-2 py-0.5 rounded badge-oob font-medium inline-flex items-center gap-1"
-                    title={`Kite (${kt.element}): Focal ${kt.focal} with Grand Trine ${kt.trine.join(" △ ")} · max orb ${kt.maxOrb}° (${orbCfg.label})`}
+                    className="px-2 py-0.5 rounded badge-oob font-medium inline-flex items-center gap-1 flex-wrap"
+                    title={`Kite (${kt.element}): Focal ${kt.focals.join(", ")} with Grand Trine ${kt.trine.join(" △ ")} · tightest orb ${kt.maxOrb}° (${orbCfg.label})`}
                   >
                     <span>Kite ({kt.element}) · Focal</span>
-                    <PlanetGlyph planet={kt.focal} className="w-3.5 h-3.5" />
-                    <span>{kt.focal}</span>
+                    {kt.focals.map((p, pIdx) => (
+                      <span key={p} className="inline-flex items-center gap-0.5">
+                        <PlanetGlyph planet={p} className="w-3.5 h-3.5" />
+                        <span>
+                          {p}
+                          {pIdx < kt.focals.length - 1 ? "," : ""}
+                        </span>
+                      </span>
+                    ))}
                   </span>
                 ))}
                 {patterns.yods.map((y, idx) => (
                   <span
                     key={`yod-${idx}`}
-                    className="px-2 py-0.5 rounded badge-eclipse font-medium inline-flex items-center gap-1"
-                    title={`Yod: ${y.base[0]} ⚹ ${y.base[1]} ⚻ Apex ${y.apex} · max orb ${y.maxOrb}° (${orbCfg.label})`}
+                    className="px-2 py-0.5 rounded badge-eclipse font-medium inline-flex items-center gap-1 flex-wrap"
+                    title={`Yod: ${y.baseA.join("/")} ⚹ ${y.baseB.join("/")} ⚻ Apex ${y.apexes.join(", ")} · tightest orb ${y.maxOrb}° (${orbCfg.label})`}
                   >
                     <span>Yod · Apex</span>
-                    <PlanetGlyph planet={y.apex} className="w-3.5 h-3.5" />
-                    <span>{y.apex}</span>
+                    {y.apexes.map((p, pIdx) => (
+                      <span key={p} className="inline-flex items-center gap-0.5">
+                        <PlanetGlyph planet={p} className="w-3.5 h-3.5" />
+                        <span>
+                          {p}
+                          {pIdx < y.apexes.length - 1 ? "," : ""}
+                        </span>
+                      </span>
+                    ))}
                   </span>
                 ))}
                 {dignities.mutualReceptions.map((mr, idx) => (

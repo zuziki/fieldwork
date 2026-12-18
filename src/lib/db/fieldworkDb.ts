@@ -13,6 +13,10 @@ export class FieldworkDatabase extends Dexie {
   savedViews!: Table<SavedView, string>;
 
   constructor() {
+    // STORAGE SAFETY GUARD: Keep this IndexedDB name permanently fixed so user
+    // databases survive future app rebrands/updates. Any future schema changes
+    // MUST add a strictly in-place `this.version(N).stores(...).upgrade(...)`
+    // migration — never delete or recreate existing object stores.
     super("FieldworkDB");
     this.version(1).stores({
       collections: "id, name, createdAt",
@@ -48,7 +52,7 @@ export async function ensureDefaultCollection(): Promise<CollectionRecord> {
   const col: CollectionRecord = {
     id: makeId(),
     name: "My Research Database",
-    description: "Default local-first chart collection",
+    description: "Default local-first birth chart database",
     createdAt: now,
     updatedAt: now,
   };
